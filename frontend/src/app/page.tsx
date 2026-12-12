@@ -12,38 +12,36 @@ export default function Home() {
       style={{
         maxWidth: '480px',
         margin: '0 auto',
-        padding: '40px 16px 80px',
+        padding: '56px 16px 80px',
       }}
     >
       {/* Hero */}
-      <div style={{ marginBottom: '24px' }}>
-        <div
-          style={{
-            fontSize: '11px',
-            fontWeight: 600,
-            color: '#8a8f9c',
-            letterSpacing: '1.2px',
-            textTransform: 'uppercase',
-            marginBottom: '10px',
-          }}
-        >
-          Non-custodial execution on Stellar
-        </div>
+      <div style={{ textAlign: 'center', marginBottom: '32px' }}>
         <h1
           style={{
-            fontSize: '24px',
-            fontWeight: 600,
-            color: '#e1e4ea',
-            letterSpacing: '-0.4px',
-            lineHeight: 1.25,
-            marginBottom: '10px',
+            fontSize: '40px',
+            fontWeight: 700,
+            color: '#f1f3f8',
+            letterSpacing: '-1.6px',
+            lineHeight: 1.08,
           }}
         >
-          Execution and settlement for Stellar assets
+          Smart execution
+          <br />
+          <span style={{ color: '#b9a5ff' }}>for Stellar assets</span>
         </h1>
-        <p style={{ fontSize: '14px', color: '#8a8f9c', lineHeight: '1.6' }}>
-          Smart order routing across on-chain venues, and RFQ with firm quotes at NAV
-          for tokenized assets. Every trade settles atomically in a single transaction.
+        <div
+          style={{
+            width: '72px',
+            height: '3px',
+            borderRadius: '2px',
+            background: 'linear-gradient(90deg, #6366f1, #8b5cf6)',
+            margin: '16px auto 14px',
+          }}
+        />
+        <p style={{ fontSize: '15px', color: '#9aa3b2', lineHeight: '1.6' }}>
+          Instant routes, firm RFQ quotes and scheduled TWAP execution in one place.
+          Review the route, costs and protections before you sign.
         </p>
       </div>
 
@@ -61,9 +59,9 @@ export default function Home() {
       <div
         style={{
           marginTop: '40px',
-          background: '#12151b',
-          border: '1px solid #181c24',
-          borderRadius: '8px',
+          background: '#131722',
+          border: '1px solid #1a1f2e',
+          borderRadius: '16px',
           padding: '20px',
         }}
       >
@@ -71,30 +69,30 @@ export default function Home() {
           style={{
             fontSize: '11px',
             fontWeight: 600,
-            color: '#8a8f9c',
+            color: '#9aa3b2',
             letterSpacing: '1.2px',
             textTransform: 'uppercase',
             marginBottom: '16px',
           }}
         >
-          Execution methods
+          How it works
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {[
             {
               num: '1',
-              title: 'Instant Swap',
+              title: 'Smart Routing',
               desc: 'Immediate execution. Orders are routed and split across SwapBook, Stellar DEX, Aqua, SushiSwap, Curve and AXIS for the best net price.',
               fee: 'Venue fees only, no markup',
-              feeColor: '#8a8f9c',
+              feeColor: '#9aa3b2',
             },
             {
               num: '2',
-              title: 'RFQ',
+              title: 'Atomic RFQ',
               desc: 'Request firm quotes from makers, priced at net asset value for tokenized assets. Accepting a quote settles both legs in one transaction, with no escrow. If no maker responds, a standing order can be posted at NAV.',
               fee: '0.5 bps protocol fee',
-              feeColor: '#8a8f9c',
+              feeColor: '#9aa3b2',
             },
           ].map((step) => (
             <div key={step.num} style={{ display: 'flex', gap: '14px' }}>
@@ -103,8 +101,8 @@ export default function Home() {
                   width: '28px',
                   height: '28px',
                   borderRadius: '6px',
-                  background: 'rgba(63, 131, 217, 0.1)',
-                  color: '#3f83d9',
+                  background: 'rgba(99, 102, 241, 0.1)',
+                  color: '#818cf8',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -126,7 +124,7 @@ export default function Home() {
                 >
                   {step.title}
                 </div>
-                <div style={{ fontSize: '13px', color: '#8a8f9c', lineHeight: '1.5' }}>
+                <div style={{ fontSize: '13px', color: '#9aa3b2', lineHeight: '1.5' }}>
                   {step.desc}
                 </div>
                 <div

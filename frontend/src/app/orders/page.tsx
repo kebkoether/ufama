@@ -23,8 +23,8 @@ interface Order {
 const STATUS_STYLES: Record<string, { color: string; bg: string; label: string }> = {
   Open: { color: '#22c55e', bg: 'rgba(34, 197, 94, 0.1)', label: 'Open' },
   PartialFill: { color: '#eab308', bg: 'rgba(234, 179, 8, 0.1)', label: 'Partial Fill' },
-  Filled: { color: '#3f83d9', bg: 'rgba(63, 131, 217, 0.1)', label: 'Filled' },
-  Cancelled: { color: '#565b68', bg: 'rgba(86, 91, 104, 0.1)', label: 'Cancelled' },
+  Filled: { color: '#6366f1', bg: 'rgba(99, 102, 241, 0.1)', label: 'Filled' },
+  Cancelled: { color: '#8a92a3', bg: 'rgba(86, 91, 104, 0.1)', label: 'Cancelled' },
   Expired: { color: '#ef4444', bg: 'rgba(239, 68, 68, 0.1)', label: 'Expired' },
 };
 
@@ -153,7 +153,7 @@ export default function OrdersPage() {
       >
         Your Orders
       </h1>
-      <p style={{ fontSize: '14px', color: '#8a8f9c', marginBottom: '28px' }}>
+      <p style={{ fontSize: '14px', color: '#9aa3b2', marginBottom: '28px' }}>
         P2P match orders placed through the SwapBook. Open orders are escrowed on-chain.
       </p>
 
@@ -171,9 +171,9 @@ export default function OrdersPage() {
               <div
                 key={t.id}
                 style={{
-                  background: '#12151b',
-                  border: '1px solid #181c24',
-                  borderRadius: '8px',
+                  background: '#131722',
+                  border: '1px solid #1a1f2e',
+                  borderRadius: '14px',
                   padding: '16px',
                   marginBottom: '10px',
                 }}
@@ -181,7 +181,7 @@ export default function OrdersPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <div style={{ fontSize: '14px', fontWeight: 600, color: '#e1e4ea' }}>
                     TWAP #{t.id}
-                    <span style={{ marginLeft: '8px', fontSize: '11px', fontWeight: 600, color: '#3f83d9', background: 'rgba(63, 131, 217,0.1)', padding: '2px 8px', borderRadius: '6px' }}>
+                    <span style={{ marginLeft: '8px', fontSize: '11px', fontWeight: 600, color: '#6366f1', background: 'rgba(99,102,241,0.1)', padding: '2px 8px', borderRadius: '6px' }}>
                       {t.status}
                     </span>
                   </div>
@@ -194,7 +194,7 @@ export default function OrdersPage() {
                       onClick={() => handleTwapCancel(t.id)}
                       disabled={twapCancelling === t.id}
                       style={{
-                        padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 600,
+                        padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600,
                         border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.08)',
                         color: '#ef4444', cursor: twapCancelling === t.id ? 'wait' : 'pointer',
                       }}
@@ -209,9 +209,9 @@ export default function OrdersPage() {
                 <div style={{ position: 'relative', height: '8px', background: '#0d1117', borderRadius: '4px', overflow: 'hidden', marginBottom: '8px' }}>
                   {/* elapsed marker */}
                   <div style={{ position: 'absolute', left: `${Math.min(100, pctElapsed)}%`, top: 0, bottom: 0, width: '2px', background: '#3a3f4c' }} />
-                  <div style={{ height: '100%', width: `${Math.min(100, pctFilled)}%`, background: behind ? 'linear-gradient(90deg,#f59e0b,#f97316)' : 'linear-gradient(90deg,#3f83d9,#22c55e)', borderRadius: '4px' }} />
+                  <div style={{ height: '100%', width: `${Math.min(100, pctFilled)}%`, background: behind ? 'linear-gradient(90deg,#f59e0b,#f97316)' : 'linear-gradient(90deg,#6366f1,#22c55e)', borderRadius: '4px' }} />
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#8a8f9c' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#9aa3b2' }}>
                   <span>
                     {/* significant-digit formatting: a SolvBTC TWAP must
                         not render as 0.00 / 0.00 */}
@@ -221,7 +221,7 @@ export default function OrdersPage() {
                     {pctElapsed.toFixed(0)}% of window elapsed{behind ? ' · catching up' : ''}
                   </span>
                 </div>
-                <div style={{ marginTop: '6px', fontSize: '12px', color: '#565b68' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', color: '#8a92a3' }}>
                   Received so far: {formatUnits(t.receivedOut, t.tokenOutDecimals ?? 7)} {t.tokenOutSymbol || ''} (streams to your wallet each slice)
                 </div>
               </div>
@@ -233,9 +233,9 @@ export default function OrdersPage() {
       {!connected ? (
         <div
           style={{
-            background: '#12151b',
-            border: '1px solid #181c24',
-            borderRadius: '8px',
+            background: '#131722',
+            border: '1px solid #1a1f2e',
+            borderRadius: '16px',
             padding: '48px 24px',
             textAlign: 'center',
           }}
@@ -244,30 +244,30 @@ export default function OrdersPage() {
           <div style={{ fontSize: '16px', fontWeight: 600, color: '#e1e4ea', marginBottom: '8px' }}>
             Connect your wallet
           </div>
-          <div style={{ fontSize: '14px', color: '#8a8f9c' }}>
+          <div style={{ fontSize: '14px', color: '#9aa3b2' }}>
             Connect Freighter to view your open orders.
           </div>
         </div>
       ) : loading ? (
         <div
           style={{
-            background: '#12151b',
-            border: '1px solid #181c24',
-            borderRadius: '8px',
+            background: '#131722',
+            border: '1px solid #1a1f2e',
+            borderRadius: '16px',
             padding: '48px 24px',
             textAlign: 'center',
           }}
         >
-          <div style={{ fontSize: '14px', color: '#8a8f9c' }} className="animate-pulse">
+          <div style={{ fontSize: '14px', color: '#9aa3b2' }} className="animate-pulse">
             Loading orders...
           </div>
         </div>
       ) : orders.length === 0 ? (
         <div
           style={{
-            background: '#12151b',
-            border: '1px solid #181c24',
-            borderRadius: '8px',
+            background: '#131722',
+            border: '1px solid #1a1f2e',
+            borderRadius: '16px',
             padding: '48px 24px',
             textAlign: 'center',
           }}
@@ -276,16 +276,16 @@ export default function OrdersPage() {
           <div style={{ fontSize: '16px', fontWeight: 600, color: '#e1e4ea', marginBottom: '8px' }}>
             No orders yet
           </div>
-          <div style={{ fontSize: '14px', color: '#8a8f9c', marginBottom: '20px' }}>
+          <div style={{ fontSize: '14px', color: '#9aa3b2', marginBottom: '20px' }}>
             Place a P2P Match order to get started.
           </div>
           <a
             href="/"
             style={{
               display: 'inline-block',
-              background: '#3f83d9',
+              background: 'linear-gradient(135deg, #6366f1, #7c3aed)',
               color: 'white',
-              borderRadius: '6px',
+              borderRadius: '10px',
               padding: '10px 24px',
               fontSize: '14px',
               fontWeight: 600,
@@ -304,7 +304,7 @@ export default function OrdersPage() {
                 style={{
                   fontSize: '12px',
                   fontWeight: 600,
-                  color: '#565b68',
+                  color: '#8a92a3',
                   textTransform: 'uppercase',
                   letterSpacing: '0.5px',
                   marginBottom: '12px',
@@ -322,9 +322,9 @@ export default function OrdersPage() {
                     <div
                       key={order.id}
                       style={{
-                        background: '#12151b',
-                        border: '1px solid #181c24',
-                        borderRadius: '8px',
+                        background: '#131722',
+                        border: '1px solid #1a1f2e',
+                        borderRadius: '14px',
                         padding: '16px 18px',
                       }}
                     >
@@ -341,7 +341,7 @@ export default function OrdersPage() {
                           <span style={{ fontSize: '15px', fontWeight: 600, color: '#e1e4ea' }}>
                             {order.tokenInSymbol} → {order.tokenOutSymbol}
                           </span>
-                          <span style={{ fontSize: '12px', color: '#565b68' }}>
+                          <span style={{ fontSize: '12px', color: '#8a92a3' }}>
                             #{order.id}
                           </span>
                         </div>
@@ -369,23 +369,23 @@ export default function OrdersPage() {
                         }}
                       >
                         <div>
-                          <div style={{ fontSize: '12px', color: '#565b68', marginBottom: '2px' }}>
+                          <div style={{ fontSize: '12px', color: '#8a92a3', marginBottom: '2px' }}>
                             Selling
                           </div>
                           <div style={{ fontSize: '18px', fontWeight: 600, color: '#e1e4ea' }}>
                             {formatAmount(order.amount_in)}{' '}
-                            <span style={{ fontSize: '13px', color: '#8a8f9c' }}>
+                            <span style={{ fontSize: '13px', color: '#9aa3b2' }}>
                               {order.tokenInSymbol}
                             </span>
                           </div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontSize: '12px', color: '#565b68', marginBottom: '2px' }}>
+                          <div style={{ fontSize: '12px', color: '#8a92a3', marginBottom: '2px' }}>
                             Min. receiving
                           </div>
                           <div style={{ fontSize: '18px', fontWeight: 600, color: '#e1e4ea' }}>
                             {formatAmount(order.min_amount_out)}{' '}
-                            <span style={{ fontSize: '13px', color: '#8a8f9c' }}>
+                            <span style={{ fontSize: '13px', color: '#9aa3b2' }}>
                               {order.tokenOutSymbol}
                             </span>
                           </div>
@@ -401,8 +401,8 @@ export default function OrdersPage() {
                             marginBottom: '4px',
                           }}
                         >
-                          <span style={{ fontSize: '12px', color: '#565b68' }}>Filled</span>
-                          <span style={{ fontSize: '12px', color: '#8a8f9c', fontWeight: 500 }}>
+                          <span style={{ fontSize: '12px', color: '#8a92a3' }}>Filled</span>
+                          <span style={{ fontSize: '12px', color: '#9aa3b2', fontWeight: 500 }}>
                             {filled}%
                           </span>
                         </div>
@@ -410,7 +410,7 @@ export default function OrdersPage() {
                           style={{
                             height: '4px',
                             borderRadius: '2px',
-                            background: '#181c24',
+                            background: '#1a1f2e',
                             overflow: 'hidden',
                           }}
                         >
@@ -422,7 +422,7 @@ export default function OrdersPage() {
                               background:
                                 filled === 100
                                   ? '#22c55e'
-                                  : '#3f83d9',
+                                  : 'linear-gradient(90deg, #6366f1, #8b5cf6)',
                               transition: 'width 0.3s ease',
                             }}
                           />
@@ -437,7 +437,7 @@ export default function OrdersPage() {
                           alignItems: 'center',
                         }}
                       >
-                        <span style={{ fontSize: '12px', color: '#565b68' }}>
+                        <span style={{ fontSize: '12px', color: '#8a92a3' }}>
                           {formatAmount(order.amount_in_remaining)} {order.tokenInSymbol} remaining
                         </span>
                         <button
@@ -445,8 +445,8 @@ export default function OrdersPage() {
                           disabled={cancelling === order.id}
                           style={{
                             background: 'transparent',
-                            border: '1px solid #262b36',
-                            borderRadius: '6px',
+                            border: '1px solid #252a3a',
+                            borderRadius: '8px',
                             padding: '6px 14px',
                             fontSize: '12px',
                             fontWeight: 600,
@@ -459,7 +459,7 @@ export default function OrdersPage() {
                             e.currentTarget.style.background = 'rgba(239, 68, 68, 0.08)';
                           }}
                           onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = '#262b36';
+                            e.currentTarget.style.borderColor = '#252a3a';
                             e.currentTarget.style.background = 'transparent';
                           }}
                         >
@@ -480,7 +480,7 @@ export default function OrdersPage() {
                 style={{
                   fontSize: '12px',
                   fontWeight: 600,
-                  color: '#565b68',
+                  color: '#8a92a3',
                   textTransform: 'uppercase',
                   letterSpacing: '0.5px',
                   marginBottom: '12px',
@@ -497,9 +497,9 @@ export default function OrdersPage() {
                     <div
                       key={order.id}
                       style={{
-                        background: '#12151b',
-                        border: '1px solid #181c24',
-                        borderRadius: '8px',
+                        background: '#131722',
+                        border: '1px solid #1a1f2e',
+                        borderRadius: '12px',
                         padding: '12px 16px',
                         display: 'flex',
                         justifyContent: 'space-between',
@@ -508,10 +508,10 @@ export default function OrdersPage() {
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <span style={{ fontSize: '14px', fontWeight: 500, color: '#8a8f9c' }}>
+                        <span style={{ fontSize: '14px', fontWeight: 500, color: '#9aa3b2' }}>
                           {order.tokenInSymbol} → {order.tokenOutSymbol}
                         </span>
-                        <span style={{ fontSize: '13px', color: '#565b68' }}>
+                        <span style={{ fontSize: '13px', color: '#8a92a3' }}>
                           {formatAmount(order.amount_in)} {order.tokenInSymbol}
                         </span>
                       </div>

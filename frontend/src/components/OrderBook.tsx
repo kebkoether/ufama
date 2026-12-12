@@ -127,7 +127,7 @@ export default function OrderBook({
         }}
       />
       <span style={{ color, zIndex: 1 }}>{fmt(level.price)}</span>
-      <span style={{ color: '#8a8f9c', zIndex: 1 }}>{fmtSize(level.size)}</span>
+      <span style={{ color: '#9aa3b2', zIndex: 1 }}>{fmtSize(level.size)}</span>
     </div>
   );
 
@@ -138,18 +138,18 @@ export default function OrderBook({
   );
 
   return (
-    <div style={{ background: '#151921', borderRadius: '8px', padding: '14px', border: '1px solid #262b36' }}>
+    <div style={{ background: '#161b26', borderRadius: '12px', padding: '14px', border: '1px solid #252a3a' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
-        <div style={{ fontSize: '12px', fontWeight: 700, color: '#8a8f9c', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
+        <div style={{ fontSize: '12px', fontWeight: 700, color: '#9aa3b2', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
           Order Book · {baseSymbol}/{quoteSymbol}
         </div>
         <div style={{ fontSize: '10px', color: '#3a3f4c' }}>price in {quoteSymbol} · size in {baseSymbol}</div>
       </div>
 
       {!loaded ? (
-        <div style={{ fontSize: '12px', color: '#565b68', padding: '8px' }}>Loading book…</div>
+        <div style={{ fontSize: '12px', color: '#8a92a3', padding: '8px' }}>Loading book…</div>
       ) : empty ? (
-        <div style={{ fontSize: '12px', color: '#565b68', padding: '8px' }}>
+        <div style={{ fontSize: '12px', color: '#8a92a3', padding: '8px' }}>
           No resting orders for this pair yet — yours could be the first.
           {pegged > 0 && ` (${pegged} market-pegged order${pegged > 1 ? 's' : ''} waiting)`}
         </div>
@@ -159,13 +159,13 @@ export default function OrderBook({
           <div style={{ display: 'flex', flexDirection: 'column-reverse' }}>
             {asks.levels.slice(0, 6).map((l) => row(l, '#dc2626', maxSize))}
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 8px', margin: '2px 0', borderTop: '1px solid #262b36', borderBottom: '1px solid #262b36', fontSize: '11px' }}>
-            <span style={{ color: '#8a8f9c' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 8px', margin: '2px 0', borderTop: '1px solid #252a3a', borderBottom: '1px solid #252a3a', fontSize: '11px' }}>
+            <span style={{ color: '#9aa3b2' }}>
               {bestBid && bestAsk
                 ? `spread ${(((bestAsk - bestBid) / bestAsk) * 10000).toFixed(1)} bps`
                 : 'one-sided book'}
             </span>
-            <span style={{ color: '#565b68' }}>
+            <span style={{ color: '#8a92a3' }}>
               {bestBid && bestAsk ? `mid ${fmt((bestAsk + bestBid) / 2)}` : ''}
             </span>
           </div>
@@ -173,7 +173,7 @@ export default function OrderBook({
             {bids.levels.slice(0, 6).map((l) => row(l, '#16a34a', maxSize))}
           </div>
           {pegged > 0 && (
-            <div style={{ fontSize: '10px', color: '#565b68', marginTop: '6px', padding: '0 8px' }}>
+            <div style={{ fontSize: '10px', color: '#8a92a3', marginTop: '6px', padding: '0 8px' }}>
               +{pegged} market-pegged order{pegged > 1 ? 's' : ''} tracking oracle mid
             </div>
           )}

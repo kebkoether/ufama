@@ -34,7 +34,7 @@ interface RoutePreviewProps {
 }
 
 const VENUE_COLORS: Record<string, string> = {
-  SwapBook: '#3f83d9',
+  SwapBook: '#6366f1',
   StellarDEX: '#4fc3f7',
   Aqua: '#06b6d4',
   SushiSwap: '#ec4899',
@@ -55,8 +55,8 @@ function TokenNode({ symbol }: { symbol: string }) {
         display: 'flex',
         alignItems: 'center',
         gap: '6px',
-        background: '#1c212b',
-        border: '1px solid #2b313d',
+        background: '#1e2433',
+        border: '1px solid #2a3040',
         borderRadius: '999px',
         padding: '5px 12px',
         fontSize: '13px',
@@ -71,7 +71,7 @@ function TokenNode({ symbol }: { symbol: string }) {
           width: '8px',
           height: '8px',
           borderRadius: '50%',
-          background: '#3f83d9',
+          background: '#6366f1',
           display: 'inline-block',
         }}
       />
@@ -90,7 +90,7 @@ function HopArrow({ venues }: { venues: Array<{ venue: string; pct: number }> })
   const split = venues.length > 1;
   const H = split ? 64 : 40;
   const mid = H / 2;
-  const color = (v: string) => VENUE_COLORS[v] || '#8a8f9c';
+  const color = (v: string) => VENUE_COLORS[v] || '#9aa3b2';
   return (
     <div style={{ position: 'relative', width: W, height: H, flexShrink: 0 }}>
       <svg width={W} height={H} style={{ position: 'absolute', inset: 0 }}>
@@ -214,9 +214,9 @@ export default function RoutePreview({ route }: RoutePreviewProps) {
   return (
     <div
       style={{
-        background: '#12151b',
-        border: '1px solid #181c24',
-        borderRadius: '8px',
+        background: '#131722',
+        border: '1px solid #1a1f2e',
+        borderRadius: '16px',
         padding: '16px 18px',
       }}
     >
@@ -224,7 +224,7 @@ export default function RoutePreview({ route }: RoutePreviewProps) {
         style={{
           fontSize: '12px',
           fontWeight: 600,
-          color: '#565b68',
+          color: '#8a92a3',
           textTransform: 'uppercase',
           letterSpacing: '0.5px',
           marginBottom: '12px',
@@ -237,7 +237,7 @@ export default function RoutePreview({ route }: RoutePreviewProps) {
       {route.multiHop && route.multiHop.hops?.length > 0 && (
         <>
           <MultiHopFlow hops={route.multiHop.hops} />
-          <div style={{ fontSize: '11px', color: '#565b68', marginBottom: '4px' }}>
+          <div style={{ fontSize: '11px', color: '#8a92a3', marginBottom: '4px' }}>
             {route.multiHop.hopCount} transactions to sign — each step price-protected on-chain
           </div>
         </>
@@ -263,7 +263,7 @@ export default function RoutePreview({ route }: RoutePreviewProps) {
               key={i}
               style={{
                 width: `${pct}%`,
-                background: VENUE_COLORS[seg.venue] || '#565b68',
+                background: VENUE_COLORS[seg.venue] || '#8a92a3',
                 borderRadius: '3px',
                 minWidth: '4px',
               }}
@@ -294,19 +294,19 @@ export default function RoutePreview({ route }: RoutePreviewProps) {
                     width: '8px',
                     height: '8px',
                     borderRadius: '50%',
-                    background: VENUE_COLORS[seg.venue] || '#565b68',
+                    background: VENUE_COLORS[seg.venue] || '#8a92a3',
                   }}
                 />
                 <span style={{ fontSize: '13px', color: '#e1e4ea', fontWeight: 500 }}>
                   {seg.venue}
                 </span>
-                <span style={{ fontSize: '12px', color: '#565b68' }}>
+                <span style={{ fontSize: '12px', color: '#8a92a3' }}>
                   {pct.toFixed(0)}%
                 </span>
               </div>
-              <span style={{ fontSize: '13px', color: '#8a8f9c' }}>
+              <span style={{ fontSize: '13px', color: '#9aa3b2' }}>
                 {fmtAmount(seg.amountIn, route.tokenInDecimals ?? 7)}{inSym ? ` ${inSym}` : ''}
-                <span style={{ color: '#565b68' }}> → </span>
+                <span style={{ color: '#8a92a3' }}> → </span>
                 {fmtAmount(seg.expectedOut, route.tokenOutDecimals ?? 7)}{outSym ? ` ${outSym}` : ''}
               </span>
             </div>
@@ -328,21 +328,21 @@ export default function RoutePreview({ route }: RoutePreviewProps) {
           style={{
             marginTop: '12px',
             paddingTop: '12px',
-            borderTop: '1px solid #181c24',
+            borderTop: '1px solid #1a1f2e',
             display: 'flex',
             flexDirection: 'column',
             gap: '4px',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '12px', color: '#565b68' }}>Price impact</span>
+            <span style={{ fontSize: '12px', color: '#8a92a3' }}>Price impact</span>
             <span style={{ fontSize: '13px', fontWeight: 600, color: '#eab308' }}>
               ~{Math.max(0, route.priceImpactBps).toFixed(1)} bps
             </span>
           </div>
           {typeof route.vsOracleBps === 'number' && (
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '12px', color: '#565b68' }}>Total cost (vs oracle)</span>
+              <span style={{ fontSize: '12px', color: '#8a92a3' }}>Total cost (vs oracle)</span>
               <span
                 style={{
                   fontSize: '13px',
@@ -354,7 +354,7 @@ export default function RoutePreview({ route }: RoutePreviewProps) {
                       ? '#dc2626' // strong deviation from fair — warn
                       : route.vsOracleBps > 100
                       ? '#eab308'
-                      : '#3f83d9',
+                      : '#6366f1',
                 }}
               >
                 {route.vsOracleBps < 0

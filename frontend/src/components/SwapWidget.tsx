@@ -221,9 +221,9 @@ function TokenDropdown({
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          background: '#1c212b',
-          border: open ? '1px solid #3f83d9' : '1px solid #2b313d',
-          borderRadius: '8px',
+          background: '#1e2433',
+          border: open ? '1px solid #6366f1' : '1px solid #2a3040',
+          borderRadius: '12px',
           padding: '8px 12px 8px 8px',
           cursor: 'pointer',
           color: '#e1e4ea',
@@ -245,9 +245,9 @@ function TokenDropdown({
             position: 'absolute',
             top: 'calc(100% + 4px)',
             right: 0,
-            background: '#181c24',
-            border: '1px solid #262b36',
-            borderRadius: '8px',
+            background: '#1a1f2e',
+            border: '1px solid #252a3a',
+            borderRadius: '14px',
             padding: '4px',
             minWidth: '220px',
             maxHeight: '320px',
@@ -265,15 +265,15 @@ function TokenDropdown({
               margin: '4px',
               padding: '9px 12px',
               background: '#0d1117',
-              border: '1px solid #262b36',
-              borderRadius: '6px',
+              border: '1px solid #252a3a',
+              borderRadius: '10px',
               color: '#e1e4ea',
               fontSize: '13px',
               outline: 'none',
             }}
           />
           {available.length === 0 && (
-            <div style={{ padding: '12px', fontSize: '13px', color: '#565b68', textAlign: 'center' }}>
+            <div style={{ padding: '12px', fontSize: '13px', color: '#8a92a3', textAlign: 'center' }}>
               No tokens match “{query}”
             </div>
           )}
@@ -298,16 +298,16 @@ function TokenDropdown({
                   gap: '10px',
                   width: '100%',
                   padding: '10px 12px',
-                  background: token.symbol === selected ? 'rgba(63, 131, 217, 0.1)' : 'transparent',
+                  background: token.symbol === selected ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
                   border: 'none',
-                  borderRadius: '6px',
+                  borderRadius: '10px',
                   cursor: isComingSoon ? 'default' : 'pointer',
                   color: isComingSoon ? '#3a3f4c' : '#e1e4ea',
                   fontSize: '14px',
                   opacity: isComingSoon ? 0.5 : 1,
                 }}
-                onMouseEnter={(e) => { if (!isComingSoon) e.currentTarget.style.background = 'rgba(63, 131, 217,0.08)'; }}
-                onMouseLeave={(e) => { if (!isComingSoon) e.currentTarget.style.background = token.symbol === selected ? 'rgba(63, 131, 217,0.1)' : 'transparent'; }}
+                onMouseEnter={(e) => { if (!isComingSoon) e.currentTarget.style.background = 'rgba(99,102,241,0.08)'; }}
+                onMouseLeave={(e) => { if (!isComingSoon) e.currentTarget.style.background = token.symbol === selected ? 'rgba(99,102,241,0.1)' : 'transparent'; }}
               >
                 <TokenIcon symbol={token.symbol} color={token.color} size={32} />
                 <div style={{ textAlign: 'left', flex: 1 }}>
@@ -315,7 +315,7 @@ function TokenDropdown({
                     {token.symbol}
                     {isHot && <span style={{ marginLeft: '6px', fontSize: '11px' }} title="High venue volume">🔥</span>}
                   </div>
-                  <div style={{ fontSize: '12px', color: isComingSoon ? '#3a3f4c' : '#8a8f9c' }}>{token.name}</div>
+                  <div style={{ fontSize: '12px', color: isComingSoon ? '#3a3f4c' : '#9aa3b2' }}>{token.name}</div>
                 </div>
                 {token.sacAddress && (
                   // span, not button — rows are <button>s and nesting
@@ -334,13 +334,13 @@ function TokenDropdown({
                       fontSize: '12px',
                       padding: '3px 6px',
                       borderRadius: '5px',
-                      color: copiedKey === token.sacAddress ? '#22c55e' : '#565b68',
+                      color: copiedKey === token.sacAddress ? '#22c55e' : '#8a92a3',
                       background: 'transparent',
                       cursor: 'pointer',
                       userSelect: 'none',
                     }}
-                    onMouseEnter={(e) => { e.currentTarget.style.color = '#8a8f9c'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.color = copiedKey === token.sacAddress ? '#22c55e' : '#565b68'; }}
+                    onMouseEnter={(e) => { e.currentTarget.style.color = '#9aa3b2'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.color = copiedKey === token.sacAddress ? '#22c55e' : '#8a92a3'; }}
                   >
                     {copiedKey === token.sacAddress ? '✓' : '⧉'}
                   </span>
@@ -349,7 +349,7 @@ function TokenDropdown({
                   <span style={{
                     fontSize: '10px',
                     fontWeight: 600,
-                    color: '#565b68',
+                    color: '#8a92a3',
                     background: 'rgba(86, 91, 104, 0.15)',
                     padding: '2px 6px',
                     borderRadius: '4px',
@@ -369,7 +369,7 @@ function TokenDropdown({
                   <span style={{
                     fontSize: '10px',
                     fontWeight: 600,
-                    color: '#8a8f9c',
+                    color: '#9aa3b2',
                     background: 'rgba(138, 143, 156, 0.12)',
                     padding: '2px 6px',
                     borderRadius: '4px',
@@ -418,9 +418,9 @@ function InputPanel({
     <div
       style={{
         background: '#0d1117',
-        borderRadius: '8px',
+        borderRadius: '16px',
         padding: '16px 18px',
-        border: '1px solid #151921',
+        border: '1px solid #161b26',
       }}
     >
       {/* Header row */}
@@ -429,7 +429,7 @@ function InputPanel({
           {accent && (
             <div style={{ width: '3px', height: '14px', borderRadius: '2px', background: accent }} />
           )}
-          <span style={{ fontSize: '13px', fontWeight: 600, color: '#8a8f9c' }}>
+          <span style={{ fontSize: '13px', fontWeight: 600, color: '#9aa3b2' }}>
             {label}
           </span>
         </div>
@@ -439,7 +439,7 @@ function InputPanel({
             title={onSublabelClick ? 'Use full balance' : undefined}
             style={{
               fontSize: '12px',
-              color: onSublabelClick ? '#8a8f9c' : '#565b68',
+              color: onSublabelClick ? '#9aa3b2' : '#8a92a3',
               cursor: onSublabelClick ? 'pointer' : 'default',
               textDecoration: onSublabelClick ? 'underline dotted' : 'none',
             }}
@@ -461,7 +461,7 @@ function InputPanel({
                     width: '9px',
                     height: '9px',
                     borderRadius: '50%',
-                    background: '#3f83d9',
+                    background: '#6366f1',
                     display: 'inline-block',
                     animation: `ufamaDotHop 0.9s ${i * 0.15}s ease-in-out infinite`,
                   }}
@@ -1210,16 +1210,27 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
   return (
     <div
       style={{
-        background: '#12151b',
-        border: '1px solid #181c24',
-        borderRadius: '8px',
+        background: '#131722',
+        border: '1px solid #1a1f2e',
+        borderRadius: '20px',
       }}
     >
       {/* Mode tabs */}
-      <div style={{ display: 'flex', borderBottom: '1px solid #181c24' }}>
+      <div style={{ padding: '10px', borderBottom: '1px solid #1a1f2e' }}>
+      <div
+        role="tablist"
+        style={{
+          display: 'flex',
+          gap: '4px',
+          padding: '4px',
+          background: '#0d1017',
+          border: '1px solid #1a1f2e',
+          borderRadius: '999px',
+        }}
+      >
         {([
-          { key: 'instant' as const, label: 'Instant Swap', desc: 'Fills now via DEXs · venue fees only' },
-          { key: 'p2p' as const, label: 'RFQ', desc: 'Firm quotes at NAV · 0.5 bps' },
+          { key: 'instant' as const, label: 'Smart Routing', desc: 'Fills now via DEXs · venue fees only' },
+          { key: 'p2p' as const, label: 'Atomic RFQ', desc: 'Firm quotes at NAV · 0.5 bps' },
           { key: 'twap' as const, label: 'TWAP', desc: 'Spread over time · keeper-run' },
         ]).map((tab) => (
           <button
@@ -1243,24 +1254,27 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                 setTokenOut(nextOut);
               }
             }}
+            role="tab"
+            aria-selected={mode === tab.key}
+            title={tab.desc}
             style={{
               flex: 1,
-              padding: '14px 16px 12px',
-              background: 'transparent',
+              padding: '10px 12px',
+              background: mode === tab.key ? '#1e2433' : 'transparent',
               border: 'none',
-              borderBottom: mode === tab.key ? '2px solid #3f83d9' : '2px solid transparent',
+              borderRadius: '999px',
               cursor: 'pointer',
               textAlign: 'center',
+              fontSize: '14px',
+              fontWeight: 600,
+              color: mode === tab.key ? '#e1e4ea' : '#9aa3b2',
+              whiteSpace: 'nowrap',
             }}
           >
-            <div style={{ fontSize: '14px', fontWeight: 600, color: mode === tab.key ? '#e1e4ea' : '#565b68' }}>
-              {tab.label}
-            </div>
-            <div style={{ fontSize: '11px', color: mode === tab.key ? '#3f83d9' : '#3a3f4c', marginTop: '2px' }}>
-              {tab.desc}
-            </div>
+            {tab.label}
           </button>
         ))}
+      </div>
       </div>
 
       <div style={{ padding: '18px' }}>
@@ -1285,17 +1299,17 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
             style={{
               width: '36px',
               height: '36px',
-              borderRadius: '6px',
-              background: '#181c24',
-              border: '3px solid #12151b',
+              borderRadius: '10px',
+              background: '#1a1f2e',
+              border: '3px solid #131722',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              color: '#8a8f9c',
+              color: '#9aa3b2',
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = '#262b36'; e.currentTarget.style.color = '#e1e4ea'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = '#181c24'; e.currentTarget.style.color = '#8a8f9c'; }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#252a3a'; e.currentTarget.style.color = '#e1e4ea'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#1a1f2e'; e.currentTarget.style.color = '#9aa3b2'; }}
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
               <path d="M7 2v10M7 12l3-3M7 12l-3-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -1344,8 +1358,8 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
 
         {/* Instant options: slippage tolerance */}
         {mode === 'instant' && (
-          <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: '#151921', borderRadius: '8px', border: '1px solid #262b36' }}>
-            <span style={{ fontSize: '12px', color: '#8a8f9c' }}>Slippage tolerance</span>
+          <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: '#161b26', borderRadius: '12px', border: '1px solid #252a3a' }}>
+            <span style={{ fontSize: '12px', color: '#9aa3b2' }}>Slippage tolerance</span>
             <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
               {[25, 50, 100].map((bps) => (
                 <button
@@ -1353,10 +1367,10 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                   onClick={() => setInstantSlippageBps(bps)}
                   style={{
                     padding: '5px 10px',
-                    borderRadius: '5px',
-                    border: instantSlippageBps === bps ? '1px solid #3f83d9' : '1px solid #181c24',
-                    background: instantSlippageBps === bps ? 'rgba(63, 131, 217, 0.1)' : 'transparent',
-                    color: instantSlippageBps === bps ? '#e1e4ea' : '#565b68',
+                    borderRadius: '7px',
+                    border: instantSlippageBps === bps ? '1px solid #6366f1' : '1px solid #1a1f2e',
+                    background: instantSlippageBps === bps ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
+                    color: instantSlippageBps === bps ? '#e1e4ea' : '#8a92a3',
                     fontSize: '11px',
                     fontWeight: 600,
                     cursor: 'pointer',
@@ -1387,7 +1401,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                 title="Custom slippage tolerance, in percent"
                 style={{
                   width: '72px', padding: '5px 8px', background: '#0d1117',
-                  border: '1px dashed #2b313d', borderRadius: '5px',
+                  border: '1px dashed #2a3040', borderRadius: '7px',
                   color: '#e1e4ea', fontSize: '11px', outline: 'none',
                   textAlign: 'center',
                 }}
@@ -1399,8 +1413,8 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
         {/* TWAP Options: duration, limit, participation */}
         {mode === 'twap' && (
           <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ background: '#151921', borderRadius: '8px', padding: '14px', border: '1px solid #262b36' }}>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#8a8f9c', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
+            <div style={{ background: '#161b26', borderRadius: '12px', padding: '14px', border: '1px solid #252a3a' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#9aa3b2', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
                 Execution window
               </div>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -1421,11 +1435,11 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                       flex: 1,
                       minWidth: '52px',
                       padding: '10px 8px',
-                      borderRadius: '6px',
-                      border: twapDurationMin === opt.min ? '1px solid #3f83d9' : '1px solid #181c24',
-                      background: twapDurationMin === opt.min ? 'rgba(63, 131, 217, 0.08)' : 'transparent',
+                      borderRadius: '10px',
+                      border: twapDurationMin === opt.min ? '1px solid #6366f1' : '1px solid #1a1f2e',
+                      background: twapDurationMin === opt.min ? 'rgba(99, 102, 241, 0.08)' : 'transparent',
                       cursor: 'pointer',
-                      color: twapDurationMin === opt.min ? '#e1e4ea' : '#565b68',
+                      color: twapDurationMin === opt.min ? '#e1e4ea' : '#8a92a3',
                       fontSize: '13px',
                       fontWeight: 600,
                     }}
@@ -1437,7 +1451,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
 
               {/* Size-aware window suggestion, with its liability language */}
               {twapRec && (
-                <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: '6px', background: 'rgba(63, 131, 217,0.06)', border: '1px solid rgba(63, 131, 217,0.25)' }}>
+                <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: '8px', background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.25)' }}>
                   <div style={{ fontSize: '12px', color: '#a5b4fc' }}>
                     {twapRec.recommendedMinutes <= 0
                       ? '💡 For this size, an instant swap likely beats a TWAP.'
@@ -1446,7 +1460,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                       <> Est. receive ≈ {twapRec.estimatedOut.toLocaleString('en-US', { maximumFractionDigits: 4 })} {tokenOut} after fees (slice gas is paid by the protocol, not you).</>
                     )}
                   </div>
-                  <div style={{ fontSize: '10px', color: '#565b68', marginTop: '3px' }}>
+                  <div style={{ fontSize: '10px', color: '#8a92a3', marginTop: '3px' }}>
                     {twapRec.note} {twapRec.disclaimer}
                   </div>
                 </div>
@@ -1454,7 +1468,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
 
               <div style={{ marginTop: '12px', display: 'flex', gap: '10px' }}>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: '12px', color: '#8a8f9c', marginBottom: '6px' }}>
+                  <div style={{ fontSize: '12px', color: '#9aa3b2', marginBottom: '6px' }}>
                     Limit price <span style={{ color: '#3a3f4c' }}>(min {tokenOut}/{tokenIn} · blank = market ± oracle)</span>
                   </div>
                   <input
@@ -1463,15 +1477,15 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                     onChange={(e) => setTwapLimitPrice(e.target.value)}
                     placeholder="e.g. 0.9995"
                     style={{
-                      width: '100%', background: '#0d1117', border: '1px solid #181c24',
-                      borderRadius: '6px', padding: '8px 10px', color: '#e1e4ea',
+                      width: '100%', background: '#0d1117', border: '1px solid #1a1f2e',
+                      borderRadius: '8px', padding: '8px 10px', color: '#e1e4ea',
                       fontSize: '13px', outline: 'none',
                     }}
                   />
                 </div>
                 <div>
                   <div
-                    style={{ fontSize: '12px', color: '#8a8f9c', marginBottom: '6px', cursor: 'help' }}
+                    style={{ fontSize: '12px', color: '#9aa3b2', marginBottom: '6px', cursor: 'help' }}
                     title="A safety cap, not the pace: slicing is automatic (the keeper swaps just enough every ~30s to finish exactly on schedule). This only limits how large any single slice may be — e.g. if it has to catch up after a stall — as a % of your total order."
                   >
                     Max single slice ⓘ
@@ -1482,10 +1496,10 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                         key={pct}
                         onClick={() => setTwapMaxSlicePct(pct)}
                         style={{
-                          padding: '8px 10px', borderRadius: '6px',
-                          border: twapMaxSlicePct === pct ? '1px solid #3f83d9' : '1px solid #181c24',
-                          background: twapMaxSlicePct === pct ? 'rgba(63, 131, 217, 0.1)' : 'transparent',
-                          color: twapMaxSlicePct === pct ? '#e1e4ea' : '#565b68',
+                          padding: '8px 10px', borderRadius: '8px',
+                          border: twapMaxSlicePct === pct ? '1px solid #6366f1' : '1px solid #1a1f2e',
+                          background: twapMaxSlicePct === pct ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
+                          color: twapMaxSlicePct === pct ? '#e1e4ea' : '#8a92a3',
                           fontSize: '12px', fontWeight: 600, cursor: 'pointer',
                         }}
                       >
@@ -1496,7 +1510,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                 </div>
               </div>
 
-              <div style={{ marginTop: '10px', fontSize: '11px', color: '#565b68', lineHeight: 1.5 }}>
+              <div style={{ marginTop: '10px', fontSize: '11px', color: '#8a92a3', lineHeight: 1.5 }}>
                 Your total escrows on-chain and executes in slices over the window.
                 Pace, price floor, and slice cadence are enforced by the contract —
                 the keeper can only run it slower, never at a worse price. Proceeds
@@ -1504,7 +1518,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                 {twapFeeBps !== null && (
                   <>
                     {' '}Execution fee:{' '}
-                    <strong style={{ color: '#8a8f9c' }}>
+                    <strong style={{ color: '#9aa3b2' }}>
                       {(twapFeeBps / 100).toFixed(2)}% per slice
                     </strong>{' '}
                     (hard-capped on-chain at 0.10%). Your limit price applies to
@@ -1543,7 +1557,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
             />
 
             {p2pLive(tokenIn) && p2pLive(tokenOut) && (
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#8a8f9c', textTransform: 'uppercase', letterSpacing: '0.8px', marginTop: '6px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#9aa3b2', textTransform: 'uppercase', letterSpacing: '0.8px', marginTop: '6px' }}>
                 Standing order · if no quote fills
               </div>
             )}
@@ -1563,13 +1577,13 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
             {p2pLive(tokenIn) && p2pLive(tokenOut) && (
             <div
               style={{
-                background: '#151921',
-                borderRadius: '8px',
+                background: '#161b26',
+                borderRadius: '12px',
                 padding: '14px',
-                border: '1px solid #262b36',
+                border: '1px solid #252a3a',
               }}
             >
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#8a8f9c', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#9aa3b2', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
                 Price Mode
               </div>
               <div style={{ display: 'flex', gap: '6px' }}>
@@ -1583,17 +1597,17 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                     style={{
                       flex: 1,
                       padding: '10px 8px',
-                      borderRadius: '6px',
-                      border: priceMode === opt.key ? '1px solid #3f83d9' : '1px solid #181c24',
-                      background: priceMode === opt.key ? 'rgba(63, 131, 217, 0.08)' : 'transparent',
+                      borderRadius: '10px',
+                      border: priceMode === opt.key ? '1px solid #6366f1' : '1px solid #1a1f2e',
+                      background: priceMode === opt.key ? 'rgba(99, 102, 241, 0.08)' : 'transparent',
                       cursor: 'pointer',
                       textAlign: 'center',
                     }}
                   >
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: priceMode === opt.key ? '#e1e4ea' : '#565b68' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: priceMode === opt.key ? '#e1e4ea' : '#8a92a3' }}>
                       {opt.label}
                     </div>
-                    <div style={{ fontSize: '10px', color: priceMode === opt.key ? '#3f83d9' : '#3a3f4c', marginTop: '2px' }}>
+                    <div style={{ fontSize: '10px', color: priceMode === opt.key ? '#6366f1' : '#3a3f4c', marginTop: '2px' }}>
                       {opt.desc}
                     </div>
                   </button>
@@ -1604,7 +1618,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
               {priceMode === 'market' && (
                 <div style={{ marginTop: '10px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '12px', color: '#8a8f9c' }}>Max slippage</span>
+                    <span style={{ fontSize: '12px', color: '#9aa3b2' }}>Max slippage</span>
                     <div style={{ display: 'flex', gap: '4px' }}>
                       {[25, 50, 100, 200].map((bps) => (
                         <button
@@ -1613,9 +1627,9 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                           style={{
                             padding: '4px 8px',
                             borderRadius: '6px',
-                            border: maxSlippageBps === bps ? '1px solid #3f83d9' : '1px solid #181c24',
-                            background: maxSlippageBps === bps ? 'rgba(63, 131, 217, 0.1)' : 'transparent',
-                            color: maxSlippageBps === bps ? '#e1e4ea' : '#565b68',
+                            border: maxSlippageBps === bps ? '1px solid #6366f1' : '1px solid #1a1f2e',
+                            background: maxSlippageBps === bps ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
+                            color: maxSlippageBps === bps ? '#e1e4ea' : '#8a92a3',
                             fontSize: '11px',
                             fontWeight: 600,
                             cursor: 'pointer',
@@ -1627,7 +1641,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                     </div>
                   </div>
                   {isVolatilePair && oraclePrice && (
-                    <div style={{ fontSize: '11px', color: '#8a8f9c', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <div style={{ fontSize: '11px', color: '#9aa3b2', display: 'flex', alignItems: 'center', gap: '4px' }}>
                       <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
                       Oracle: 1 SolvBTC = ${oraclePrice.toLocaleString('en-US', { maximumFractionDigits: 2 })}
                     </div>
@@ -1642,16 +1656,16 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
             {p2pLive(tokenIn) && p2pLive(tokenOut) && (
             <div
               style={{
-                background: '#151921',
-                borderRadius: '8px',
+                background: '#161b26',
+                borderRadius: '12px',
                 padding: '14px',
-                border: '1px solid #262b36',
+                border: '1px solid #252a3a',
               }}
             >
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#8a8f9c', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#9aa3b2', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
                 Auto-Route Timer
               </div>
-              <div style={{ fontSize: '12px', color: '#8a8f9c', marginBottom: '10px' }}>
+              <div style={{ fontSize: '12px', color: '#9aa3b2', marginBottom: '10px' }}>
                 No peer match in time? Auto-route through DEX liquidity.
               </div>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -1667,10 +1681,10 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                     onClick={() => { setAutoRouteMinutes(opt.mins); setP2pPlan(null); }}
                     style={{
                       padding: '8px 14px',
-                      borderRadius: '6px',
-                      border: autoRouteMinutes === opt.mins ? '1px solid #3f83d9' : '1px solid #2b313d',
-                      background: autoRouteMinutes === opt.mins ? 'rgba(63, 131, 217, 0.15)' : 'rgba(255,255,255,0.03)',
-                      color: autoRouteMinutes === opt.mins ? '#e1e4ea' : '#8a8f9c',
+                      borderRadius: '8px',
+                      border: autoRouteMinutes === opt.mins ? '1px solid #6366f1' : '1px solid #2a3040',
+                      background: autoRouteMinutes === opt.mins ? 'rgba(99, 102, 241, 0.15)' : 'rgba(255,255,255,0.03)',
+                      color: autoRouteMinutes === opt.mins ? '#e1e4ea' : '#9aa3b2',
                       fontSize: '13px',
                       fontWeight: 600,
                       cursor: 'pointer',
@@ -1699,7 +1713,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
               alignItems: 'center',
               gap: '8px',
               fontSize: '12px',
-              color: '#8a8f9c',
+              color: '#9aa3b2',
             }}
           >
             <span
@@ -1707,7 +1721,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                 width: '10px',
                 height: '10px',
                 borderRadius: '50%',
-                border: '2px solid #3f83d9',
+                border: '2px solid #6366f1',
                 borderTopColor: 'transparent',
                 display: 'inline-block',
                 animation: 'ufamaSpin 0.7s linear infinite',
@@ -1722,7 +1736,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
           <div style={{
             marginTop: '10px',
             padding: '10px 12px',
-            borderRadius: '6px',
+            borderRadius: '10px',
             background: 'rgba(234, 179, 8, 0.08)',
             border: '1px solid rgba(234, 179, 8, 0.25)',
             color: '#eab308',
@@ -1738,7 +1752,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
             style={{
               marginTop: '10px',
               padding: '10px 12px',
-              borderRadius: '6px',
+              borderRadius: '10px',
               background: quote.priceImpactBlocked ? 'rgba(239, 68, 68, 0.1)' : 'rgba(234, 179, 8, 0.08)',
               border: quote.priceImpactBlocked ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid rgba(234, 179, 8, 0.25)',
               color: quote.priceImpactBlocked ? '#ef4444' : '#eab308',
@@ -1760,9 +1774,9 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
             style={{
               marginTop: '12px',
               background: '#0d1117',
-              borderRadius: '8px',
+              borderRadius: '12px',
               padding: '12px 14px',
-              border: '1px solid #151921',
+              border: '1px solid #161b26',
             }}
           >
             {(() => {
@@ -1804,20 +1818,20 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                   value: parseInt(quote.swapBookAmountOut ?? '0') > 0
                     ? `0.5 bps on P2P portion`
                     : 'None — all via DEXs',
-                  color: parseInt(quote.swapBookAmountOut ?? '0') > 0 ? '#22c55e' : '#8a8f9c',
+                  color: parseInt(quote.swapBookAmountOut ?? '0') > 0 ? '#22c55e' : '#9aa3b2',
                 },
                 { label: 'Price impact', value: `~${impactBps.toFixed(1)} bps`, color: quote.priceImpactWarning ? '#ef4444' : '#eab308' },
                 {
                   label: vsOracle !== null ? 'Total cost (vs oracle)' : 'Total cost',
                   value: costStr,
-                  color: vsOracle !== null && vsOracle < 0 ? '#22c55e' : '#3f83d9',
+                  color: vsOracle !== null && vsOracle < 0 ? '#22c55e' : '#6366f1',
                   bold: true,
                 },
               ];
             })().map((row: any) => (
               <div key={row.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
-                <span style={{ fontSize: '13px', color: '#565b68' }}>{row.label}</span>
-                <span style={{ fontSize: '13px', color: row.color || '#8a8f9c', fontWeight: row.bold ? 600 : 400 }}>
+                <span style={{ fontSize: '13px', color: '#8a92a3' }}>{row.label}</span>
+                <span style={{ fontSize: '13px', color: row.color || '#9aa3b2', fontWeight: row.bold ? 600 : 400 }}>
                   {row.value}
                 </span>
               </div>
@@ -1918,16 +1932,16 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                 width: '100%',
                 marginTop: '16px',
                 padding: '16px',
-                borderRadius: '8px',
+                borderRadius: '14px',
                 border: 'none',
                 background: !walletConnected
-                  ? '#3f83d9'
+                  ? 'linear-gradient(135deg, #6366f1, #7c3aed)'
                   : disabled
-                  ? '#181c24'
+                  ? '#1a1f2e'
                   : showGreen
-                  ? '#16a34a'
-                  : '#3f83d9',
-                color: disabled && walletConnected ? '#565b68' : 'white',
+                  ? 'linear-gradient(135deg, #16a34a, #15803d)'
+                  : 'linear-gradient(135deg, #6366f1, #7c3aed)',
+                color: disabled && walletConnected ? '#8a92a3' : 'white',
                 fontSize: '16px',
                 fontWeight: 600,
                 cursor: (disabled && walletConnected) ? 'not-allowed' : 'pointer',
@@ -1943,7 +1957,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
         {/* Transaction status card — pending / settled / failed */}
         {txStatus && (() => {
           const palette = {
-            confirming: { color: '#3f83d9', bg: 'rgba(63, 131, 217,0.08)' },
+            confirming: { color: '#6366f1', bg: 'rgba(99,102,241,0.08)' },
             success: { color: '#16a34a', bg: 'rgba(22,163,74,0.08)' },
             error: { color: '#dc2626', bg: 'rgba(220,38,38,0.08)' },
           }[txStatus.phase];
@@ -1952,7 +1966,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
               style={{
                 marginTop: '12px',
                 padding: '12px 14px',
-                borderRadius: '8px',
+                borderRadius: '12px',
                 border: `1px solid ${palette.color}55`,
                 background: palette.bg,
                 display: 'flex',
@@ -1990,7 +2004,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                   {txStatus.title}
                 </div>
                 {txStatus.detail && (
-                  <div style={{ fontSize: '12px', color: '#8a8f9c', marginTop: '2px', overflowWrap: 'break-word' }}>
+                  <div style={{ fontSize: '12px', color: '#9aa3b2', marginTop: '2px', overflowWrap: 'break-word' }}>
                     {txStatus.detail}
                   </div>
                 )}
@@ -2010,7 +2024,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                   onClick={() => setTxStatus(null)}
                   style={{
                     background: 'none', border: 'none', cursor: 'pointer',
-                    color: '#565b68', fontSize: '14px', padding: '0 2px', lineHeight: 1,
+                    color: '#8a92a3', fontSize: '14px', padding: '0 2px', lineHeight: 1,
                   }}
                   aria-label="Dismiss"
                 >
@@ -2023,7 +2037,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
 
         {/* Connected wallet indicator */}
         {walletConnected && walletAddress && (
-          <div style={{ textAlign: 'center', marginTop: '8px', fontSize: '12px', color: '#565b68' }}>
+          <div style={{ textAlign: 'center', marginTop: '8px', fontSize: '12px', color: '#8a92a3' }}>
             Connected: {walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}
           </div>
         )}

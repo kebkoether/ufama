@@ -1,19 +1,19 @@
 const API_BASE = 'https://atomicswap-aggregator-production.up.railway.app';
 
 const section: React.CSSProperties = {
-  background: '#12151b',
-  border: '1px solid #262b36',
-  borderRadius: '8px',
+  background: '#131722',
+  border: '1px solid #252a3a',
+  borderRadius: '14px',
   padding: '22px',
   marginBottom: '16px',
 };
 const h2: React.CSSProperties = { fontSize: '17px', fontWeight: 700, color: '#e1e4ea', marginBottom: '10px' };
-const p: React.CSSProperties = { fontSize: '14px', color: '#8a8f9c', lineHeight: 1.65, marginBottom: '10px' };
+const p: React.CSSProperties = { fontSize: '14px', color: '#9aa3b2', lineHeight: 1.65, marginBottom: '10px' };
 const code: React.CSSProperties = {
   display: 'block',
   background: '#0d1117',
-  border: '1px solid #181c24',
-  borderRadius: '6px',
+  border: '1px solid #1a1f2e',
+  borderRadius: '8px',
   padding: '12px 14px',
   fontSize: '12.5px',
   color: '#c4cad6',
@@ -52,7 +52,7 @@ export default function DocsPage() {
         <p style={p}>
           Every <b>/v1</b> request needs an API key, sent as <b>x-api-key</b> or{' '}
           <b>Authorization: Bearer</b>. Keys are issued manually — email{' '}
-          <a href="mailto:hello@ufama.trade" style={{ color: '#3f83d9' }}>hello@ufama.trade</a>.
+          <a href="mailto:hello@ufama.trade" style={{ color: '#6366f1' }}>hello@ufama.trade</a>.
           Rate limit: 120 requests/min per key.
         </p>
       </div>
@@ -180,7 +180,7 @@ POST /api/rfq/:id/settled      { hash }`}</span>
         <div style={h2}>Contact</div>
         <p style={{ ...p, marginBottom: 0 }}>
           API keys, integration help, or anything else:{' '}
-          <a href="mailto:hello@ufama.trade" style={{ color: '#3f83d9' }}>hello@ufama.trade</a>
+          <a href="mailto:hello@ufama.trade" style={{ color: '#6366f1' }}>hello@ufama.trade</a>
         </p>
       </div>
     </div>

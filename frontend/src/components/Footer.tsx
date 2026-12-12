@@ -1,6 +1,6 @@
 import { REPO_URL } from '@/lib/legal';
 
-const link: React.CSSProperties = { color: '#8a8f9c', textDecoration: 'none', fontWeight: 500 };
+const link: React.CSSProperties = { color: '#9aa3b2', textDecoration: 'none', fontWeight: 500 };
 
 /** Site-wide footer: provenance, build id and the legal pages. */
 export default function Footer() {
@@ -12,14 +12,14 @@ export default function Footer() {
         textAlign: 'center',
         padding: '24px 24px 40px',
         fontSize: '12px',
-        color: '#565b68',
+        color: '#8a92a3',
         lineHeight: 2,
       }}
     >
       <div>
-        Built on <span style={{ color: '#8a8f9c', fontWeight: 500 }}>Stellar</span>
+        Built on <span style={{ color: '#9aa3b2', fontWeight: 500 }}>Stellar</span>
         {' '}&middot;{' '}
-        Powered by <span style={{ color: '#8a8f9c', fontWeight: 500 }}>Soroban</span>
+        Powered by <span style={{ color: '#9aa3b2', fontWeight: 500 }}>Soroban</span>
         {' '}&middot;{' '}
         <span title="Build version" style={{ fontFamily: 'monospace', fontSize: '11px' }}>
           {process.env.NEXT_PUBLIC_BUILD_SHA}

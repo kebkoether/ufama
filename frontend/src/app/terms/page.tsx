@@ -174,16 +174,16 @@ const SECTIONS: Section[] = [
 const wrap: React.CSSProperties = { maxWidth: '860px', margin: '0 auto', padding: '32px 24px 64px' };
 const h1: React.CSSProperties = { fontSize: '26px', fontWeight: 700, color: '#e1e4ea', marginBottom: '6px' };
 const section: React.CSSProperties = {
-  background: '#12151b',
-  border: '1px solid #262b36',
-  borderRadius: '8px',
+  background: '#131722',
+  border: '1px solid #252a3a',
+  borderRadius: '14px',
   padding: '22px',
   marginBottom: '16px',
 };
 const h2: React.CSSProperties = { fontSize: '16px', fontWeight: 700, color: '#e1e4ea', marginBottom: '10px' };
-const p: React.CSSProperties = { fontSize: '14px', color: '#8a8f9c', lineHeight: 1.65, marginBottom: '10px' };
+const p: React.CSSProperties = { fontSize: '14px', color: '#9aa3b2', lineHeight: 1.65, marginBottom: '10px' };
 const li: React.CSSProperties = { ...p, marginBottom: '6px' };
-const td: React.CSSProperties = { padding: '8px 10px', borderBottom: '1px solid #181c24', fontSize: '13px', color: '#c4cad6' };
+const td: React.CSSProperties = { padding: '8px 10px', borderBottom: '1px solid #1a1f2e', fontSize: '13px', color: '#c4cad6' };
 
 function renderBlock(b: Block, i: number) {
   if (typeof b === 'string') return <p key={i} style={p}>{b}</p>;
@@ -198,7 +198,7 @@ function renderBlock(b: Block, i: number) {
   return (
     <table key={i} style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '12px' }}>
       <thead>
-        <tr>{head.map((h, j) => <th key={j} style={{ ...td, textAlign: 'left', color: '#8a8f9c', fontWeight: 600 }}>{h}</th>)}</tr>
+        <tr>{head.map((h, j) => <th key={j} style={{ ...td, textAlign: 'left', color: '#9aa3b2', fontWeight: 600 }}>{h}</th>)}</tr>
       </thead>
       <tbody>
         {rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k} style={td}>{c}</td>)}</tr>)}
@@ -214,7 +214,7 @@ export default function TermsPage() {
       <p style={{ ...p, marginBottom: '24px' }}>
         Revision {TERMS_VERSION}. Please read these Terms carefully; they include a mandatory arbitration
         clause and a class-action waiver (section 14), and limits on our liability (sections 11 to 13).
-        Our <a href="/privacy" style={{ color: '#6aa3ea' }}>Privacy Notice</a> is part of these Terms.
+        Our <a href="/privacy" style={{ color: '#818cf8' }}>Privacy Notice</a> is part of these Terms.
       </p>
       {SECTIONS.map((s) => (
         <div key={s.title} style={section}>
