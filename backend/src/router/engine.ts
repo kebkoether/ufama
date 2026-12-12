@@ -77,6 +77,16 @@ interface Tranche {
   amount: bigint;
   /** Marginal bps cost in this tranche */
   marginalBps: number;
+  /**
+   * Marginal output per unit of input in this tranche (raw units, full
+   * float precision; 0 = no liquidity). THIS is what tranches are ranked
+   * by. Whole-bps `marginalBps` cannot separate venues closer than 1 bp
+   * of raw-unit cost — on a stable pair that is most of the spread
+   * between two good venues, and on a pair where an output unit is worth
+   * many input units (XLM→BTC) every venue rounds to the same figure —
+   * and ties fell to whichever venue was registered first.
+   */
+  rate: number;
   /** Expected output for this tranche */
   expectedOut: bigint;
 }
@@ -154,7 +164,43 @@ export class RoutingEngine {
     );
 
     // 3. Greedy allocation: fill from cheapest marginal price
-    const segments = this.greedyAllocate(profiles, amountIn, decimals);
+    let segments = this.greedyAllocate(profiles, amountIn, decimals);
+
+    // A split must EARN its extra legs: if one venue alone quotes at
+    // least as much for the whole amount, route everything there. The
+    // full amount is always a ladder level, so this compares the
+    // allocator's (chord-interpolated) total against a real quote —
+    // the backstop for any residual ladder artifact, and on a tie the
+    // single leg is cheaper and has less to go wrong.
+    const fullIdx = depthLevels.indexOf(amountIn);
+    let bestSingle: { adapter: VenueAdapter; out: bigint } | null = null;
+    for (const prof of profiles) {
+      const out = prof.quotes[fullIdx]?.amountOut ?? 0n;
+      if (out > (bestSingle?.out ?? 0n)) bestSingle = { adapter: prof.adapter, out };
+    }
+    const allocatedOut = segments.reduce((s, seg) => s + seg.expectedAmountOut, 0n);
+    if (
+      bestSingle &&
+      bestSingle.out >= allocatedOut &&
+      !(segments.length === 1 && segments[0].venueId === bestSingle.adapter.venueId)
+    ) {
+      const inScaledSingle =
+        decimals.out >= decimals.in
+          ? amountIn * 10n ** BigInt(decimals.out - decimals.in)
+          : amountIn / 10n ** BigInt(decimals.in - decimals.out);
+      segments = [
+        {
+          venueName: bestSingle.adapter.name,
+          venueId: bestSingle.adapter.venueId,
+          amountIn,
+          expectedAmountOut: bestSingle.out,
+          effectiveBps:
+            inScaledSingle > 0n
+              ? Number(((inScaledSingle - bestSingle.out) * 10000n) / inScaledSingle)
+              : 0,
+        },
+      ];
+    }
 
     // Conservation invariant: the Router contract REQUIRES segments to
     // sum exactly to total_amount_in (whole-path revert otherwise), so
@@ -289,6 +335,7 @@ export class RoutingEngine {
           to,
           amount: to - from,
           marginalBps: Infinity,
+          rate: 0,
           expectedOut: 0n,
         });
         continue;
@@ -314,6 +361,7 @@ export class RoutingEngine {
         to,
         amount,
         marginalBps,
+        rate: amount > 0n && marginalOut > 0n ? Number(marginalOut) / Number(amount) : 0,
         expectedOut: marginalOut,
       });
       lastGood = i;
@@ -333,9 +381,11 @@ export class RoutingEngine {
     totalAmount: bigint,
     decimals: { in: number; out: number },
   ) {
-    // Flatten all tranches and sort by marginal bps (cheapest first)
+    // Flatten all tranches and sort by marginal RATE, best first (see
+    // Tranche.rate for why not by whole bps). Equal rates keep venue
+    // registration order (stable sort).
     const allTranches = profiles.flatMap((p) => p.tranches);
-    allTranches.sort((a, b) => a.marginalBps - b.marginalBps);
+    allTranches.sort((a, b) => b.rate - a.rate);
 
     // Track how much we've allocated to each venue
     const venueAllocations = new Map<
