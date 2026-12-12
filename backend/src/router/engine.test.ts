@@ -195,3 +195,66 @@ describe('RoutingEngine.computeRoute', () => {
     expect(route.blendedBps).toBeLessThan(100);
   });
 });
+
+/**
+ * Venue ranking precision. Tranches used to be ranked by WHOLE basis
+ * points of raw-unit cost, so venues closer than 1 bp tied and the tie
+ * went to whichever was registered first. On a stable pair that sent
+ * most of a trade to the worse venue (USDC→USDT0 after Curve was armed,
+ * 2026-12-11: 9,000 of 10,000 routed to Aqua while Curve alone paid
+ * more); on pairs where one output unit is worth many input units
+ * (XLM→BTC) every venue rounded to the same 9999 bps.
+ */
+describe('RoutingEngine venue ranking precision', () => {
+  /** Stable-pool-like curve: average rate = spot − slope per whole token. */
+  const linear = (spotPpt: bigint, slopePptPerToken: bigint) => (x: bigint): bigint => {
+    const tokens = x / ONE;
+    const ratePpt = spotPpt - slopePptPerToken * tokens;
+    return ratePpt > 0n ? (x * ratePpt) / 1_000_000_000_000n : 0n;
+  };
+  // Fitted to mainnet on 2026-12-11 (parts per trillion):
+  //   Curve: spot 1.0008064, steeper     Aqua: spot 1.0007686, deeper
+  const curveLike = linear(1_000_806_400_000n, 2_200n);
+  const aquaLike = linear(1_000_768_600_000n, 1_430n);
+  // Aqua registered FIRST, as in production — it wins every tie.
+  const stableEngine = () =>
+    engineWith(fakeVenue('Aqua', 1, aquaLike), fakeVenue('Curve', 4, curveLike));
+
+  it('keeps a stable-pair trade on the better venue when venues differ by less than 1 bp', async () => {
+    for (const whole of [2_000n, 5_000n]) {
+      const amount = whole * ONE;
+      const route = await stableEngine().computeRoute(A, B, amount, 50, { executableOnly: true });
+      expect(route.segments.map((s) => s.venueName)).toEqual(['Curve']);
+      expect(route.totalExpectedOut).toBe(curveLike(amount));
+    }
+  });
+
+  it('never returns a split that pays less than the best single venue', async () => {
+    for (const whole of [150n, 1_500n, 2_000n, 10_000n, 30_000n, 100_000n, 400_000n]) {
+      const amount = whole * ONE;
+      const route = await stableEngine().computeRoute(A, B, amount, 50, { executableOnly: true });
+      const bestSingle = curveLike(amount) > aquaLike(amount) ? curveLike(amount) : aquaLike(amount);
+      expect(route.totalExpectedOut >= bestSingle).toBe(true);
+      expect(route.segments.reduce((s, x) => s + x.amountIn, 0n)).toBe(amount);
+    }
+  });
+
+  it('still splits once the better venue has genuinely been pushed below the other', async () => {
+    const amount = 100_000n * ONE;
+    const route = await stableEngine().computeRoute(A, B, amount, 50, { executableOnly: true });
+    expect(route.segments.map((s) => s.venueName).sort()).toEqual(['Aqua', 'Curve']);
+    expect(route.totalExpectedOut > curveLike(amount)).toBe(true);
+  });
+
+  it('ranks venues on pairs where raw output units are far smaller than input units', async () => {
+    // XLM→BTC-like: ~1.5e-6 output units per input unit. The venue
+    // registered first pays 5 bps LESS; it must not win the tie.
+    const worse = (x: bigint) => (x * 14_992_500n) / 10_000_000_000_000n;
+    const better = (x: bigint) => (x * 15_000_000n) / 10_000_000_000_000n;
+    const engine = engineWith(fakeVenue('First', 1, worse), fakeVenue('Second', 2, better));
+    const amount = 50_000n * ONE;
+    const route = await engine.computeRoute(A, B, amount, 50, { executableOnly: true });
+    expect(route.segments.map((s) => s.venueName)).toEqual(['Second']);
+    expect(route.totalExpectedOut).toBe(better(amount));
+  });
+});
