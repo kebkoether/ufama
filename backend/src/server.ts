@@ -16,7 +16,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { Address, Asset, Transaction, TransactionBuilder } from '@stellar/stellar-sdk';
+import { Address, Asset, Transaction, TransactionBuilder, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { RoutingEngine } from './router/engine.js';
 import { Pathfinder, PathResult } from './router/pathfinder.js';
 import { impactFlags, impactViolation, sumHopImpact } from './router/impact.js';
@@ -34,6 +34,7 @@ import { RfqService, RfqError } from './rfq/service.js';
 import { TokenDiscoveryService } from './services/token-discovery.js';
 import { TwapKeeperService } from './services/twap-keeper.js';
 import { sweepCurveFactory } from './services/curve-discovery.js';
+import { AxisAdapter, AXIS_VENUE_ID } from './venues/axis.js';
 
 const app = express();
 // Railway terminates TLS at one proxy hop — without this every client
@@ -88,6 +89,14 @@ const config = {
    *  CURVE_FACTORY_CONTRACT_ID is an optional override. */
   curveAdapterContractId: process.env.CURVE_ADAPTER_CONTRACT_ID ?? '',
   curveFactoryContractId: process.env.CURVE_FACTORY_CONTRACT_ID ?? '',
+  /** AXIS order book (axis.markets), venue 5. AXIS_ADAPTER_CONTRACT_ID is
+   *  the ufama adapter registered on the Router; AXIS_CONTRACT_ID the
+   *  AXIS contract it trades on. Both unset = AXIS off. AXIS legs carry
+   *  order ids as venue data, so the venue also requires
+   *  ROUTER_VENUE_DATA=1 (a v1.3 Router). */
+  axisAdapterContractId: process.env.AXIS_ADAPTER_CONTRACT_ID ?? '',
+  axisContractId: process.env.AXIS_CONTRACT_ID ?? '',
+  axisApiUrl: process.env.AXIS_API_URL ?? 'https://api.axis.markets',
   twapBookContractId: process.env.TWAP_BOOK_CONTRACT_ID ?? '',
   /** RFQ settlement contract (firm quotes, atomic DvP). Empty = RFQ off. */
   rfqContractId: process.env.RFQ_CONTRACT_ID ?? '',
@@ -107,6 +116,14 @@ const config = {
    *  always keeps at least the estimate). MUST stay unset against older
    *  routers — the extra arg fails their signatures. */
   routerSurplus: ['1', 'true'].includes((process.env.ROUTER_SURPLUS ?? '').toLowerCase()),
+  /**
+   * Router v1.3: RouteSegment / PathLeg carry a `data: Bytes` field
+   * (venue data — AXIS order ids). A struct must be sent with exactly
+   * its fields, so flip this ONLY together with ROUTER_CONTRACT_ID
+   * pointing at a v1.3 Router: on with an older Router (or off with
+   * v1.3) every Router call fails to decode.
+   */
+  routerVenueData: ['1', 'true'].includes((process.env.ROUTER_VENUE_DATA ?? '').toLowerCase()),
   /** UI-disclosure mirror of the contract's surplus share (bps of the
    *  surplus kept by the protocol). Keep in sync with get_surplus_share. */
   surplusShareBps: parseInt(process.env.SURPLUS_SHARE_BPS ?? '2500'),
@@ -138,6 +155,8 @@ const FALLBACK_RPC_URLS = resolveFallbackRpcUrls(config.rpcUrl, config.networkPa
 
 /** Trailing estimated_out arg for v1.2.1 Router builds — GROSS expected
  *  output. Empty against older routers (extra args fail their ABI). */
+StellarClient.routerVenueData = config.routerVenueData;
+
 function surplusArg(estimatedOut: bigint) {
   return config.routerSurplus
     ? [StellarClient.toI128(estimatedOut > 0n ? estimatedOut : 0n)]
@@ -303,6 +322,7 @@ console.log(`  Aqua:     ${config.aquaAdapterContractId || '(not set)'}`);
 console.log(`  Sushi:    ${config.sushiAdapterContractId || '(not set)'}`);
 console.log(`  Curve:    ${config.curveAdapterContractId || '(not set)'}`);
 console.log(`  Curve factory: ${config.curveFactoryContractId || '(not set)'}`);
+console.log(`  AXIS:     ${config.axisAdapterContractId || '(not set)'}${config.axisAdapterContractId && !config.routerVenueData ? ' (INACTIVE: needs ROUTER_VENUE_DATA=1)' : ''}`);
 console.log(`  RFQ:      ${config.rfqContractId || '(not set — RFQ disabled)'}`);
 console.log('');
 
@@ -362,7 +382,63 @@ const registry = createVenueRegistry({
   curvePoolsProvider: (a, b) => tokenDiscovery.getCurvePoolsForPair(a, b),
   curveHasPools: () => tokenDiscovery.getCurvePools().length > 0,
   aquaPoolsProvider: (a, b) => tokenDiscovery.getPoolsForPair(a, b),
+  // AXIS needs the v1.3 Router to carry its order ids — never register
+  // the venue against an older Router.
+  ...(config.routerVenueData && config.axisAdapterContractId && config.axisContractId
+    ? {
+        axisAdapterContractId: config.axisAdapterContractId,
+        axisContractId: config.axisContractId,
+        axisApiUrl: config.axisApiUrl,
+      }
+    : {}),
 });
+const axisAdapter = registry.get(AXIS_VENUE_ID) as AxisAdapter | undefined;
+
+/**
+ * AXIS legs inside a Router call, read back from the encoded arguments
+ * (execute_route / execute_route_partner: segments + token_out;
+ * execute_path: hops). One place, so no build site can forget them.
+ */
+function axisLegsFromArgs(method: string, args: xdr.ScVal[]): Array<{ tokenOut: string; data: Buffer }> {
+  const legs: Array<{ tokenOut: string; data: Buffer }> = [];
+  const take = (tokenOut: unknown, l: any) => {
+    if (Number(l?.venue_id) === AXIS_VENUE_ID && l?.data?.length > 0 && typeof tokenOut === 'string') {
+      legs.push({ tokenOut, data: Buffer.from(l.data) });
+    }
+  };
+  try {
+    if (method === 'execute_path') {
+      for (const hop of scValToNative(args[4]) as any[]) {
+        for (const l of hop.legs ?? []) take(hop.token_out, l);
+      }
+    } else if (method === 'execute_route' || method === 'execute_route_partner') {
+      const tokenOut = scValToNative(args[2]);
+      for (const seg of scValToNative(args[5]) as any[]) take(tokenOut, seg);
+    }
+  } catch {
+    /* undecodable → no legs → plain build */
+  }
+  return legs;
+}
+
+/**
+ * Build an unsigned Router transaction. When it contains AXIS legs the
+ * footprint is completed for the listed orders the simulation did not
+ * cross (see venues/axis-footprint.ts) — robustness only: on any
+ * failure the plain simulated footprint is used.
+ */
+async function buildRouterTx(sourceAddress: string, method: string, args: xdr.ScVal[]): Promise<string> {
+  const legs = axisAdapter ? axisLegsFromArgs(method, args) : [];
+  if (!axisAdapter || legs.length === 0) {
+    return stellar.buildTransaction(sourceAddress, config.routerContractId, method, args);
+  }
+  return stellar.buildTransactionPatched(sourceAddress, config.routerContractId, method, args, (data) =>
+    axisAdapter.completeFootprint(data, legs).catch((e) => {
+      console.warn(`AXIS footprint completion skipped: ${(e as Error)?.message ?? e}`);
+      return 0;
+    })
+  );
+}
 console.log('');
 
 const routingEngine = new RoutingEngine(registry);
@@ -449,7 +525,8 @@ pathfinder = new Pathfinder(
   tokenDiscovery,
   routingEngine,
   stellar,
-  (sac) => decimalsForSac(sac)
+  (sac) => decimalsForSac(sac),
+  () => axisAdapter?.getMarkets() ?? []
 );
 
 // SEP-1 issuer-domain handshake: earns the green verified badge for
@@ -1189,10 +1266,7 @@ app.post('/api/swap/build', async (req, res) => {
       );
       const ammMinOut = (blend.ammNet * BigInt(10000 - slippage)) / 10000n;
       const ammInstructions = blend.mixed.instructions.filter((i) => i.venueId !== 3);
-      const sorobanXdr = await stellar.buildTransaction(
-        sourceAddress,
-        config.routerContractId,
-        'execute_route',
+      const sorobanXdr = await buildRouterTx(sourceAddress, 'execute_route',
         [
           StellarClient.toAddress(sourceAddress),
           StellarClient.toAddress(tokenIn),
@@ -1204,6 +1278,7 @@ app.post('/api/swap/build', async (req, res) => {
               venueId: i.venueId,
               amountIn: i.amountIn,
               minAmountOut: i.minAmountOut,
+              data: i.data,
             }))
           ),
           ...surplusArg(blend.ammNet),
@@ -1262,7 +1337,7 @@ app.post('/api/swap/build', async (req, res) => {
       const multiImpact = impactViolation(sumHopImpact(multi.hops));
       if (multiImpact) throw new BadRequest(multiImpact);
       const buildLeg = (h: PathResult['hops'][number]) =>
-        stellar.buildTransaction(sourceAddress, config.routerContractId, 'execute_route', [
+        buildRouterTx(sourceAddress, 'execute_route', [
           StellarClient.toAddress(sourceAddress),
           StellarClient.toAddress(h.tokenIn),
           StellarClient.toAddress(h.tokenOut),
@@ -1273,6 +1348,7 @@ app.post('/api/swap/build', async (req, res) => {
               venueId: i.venueId,
               amountIn: i.amountIn,
               minAmountOut: i.minAmountOut,
+              data: i.data,
             }))
           ),
           ...surplusArg(h.route.totalExpectedOut),
@@ -1295,10 +1371,7 @@ app.post('/api/swap/build', async (req, res) => {
             estimatedGross = (h.route.totalExpectedOut * estimatedGross) / h.amountIn;
           }
         }
-        const pathXdr = await stellar.buildTransaction(
-          sourceAddress,
-          config.routerContractId,
-          'execute_path',
+        const pathXdr = await buildRouterTx(sourceAddress, 'execute_path',
           [
             StellarClient.toAddress(sourceAddress),
             StellarClient.toAddress(tokenIn),
@@ -1321,7 +1394,7 @@ app.post('/api/swap/build', async (req, res) => {
                       ? 10_000 - assigned
                       : Number((i.amountIn * 10_000n) / (hopTotal > 0n ? hopTotal : 1n));
                     assigned += w;
-                    return { venueId: i.venueId, weightBps: w, minAmountOut: 0n };
+                    return { venueId: i.venueId, weightBps: w, minAmountOut: 0n, data: i.data };
                   }),
                 };
               })
@@ -1445,10 +1518,7 @@ app.post('/api/swap/build', async (req, res) => {
       throw new BadRequest('Route output too small');
     }
 
-    const xdr = await stellar.buildTransaction(
-      sourceAddress,
-      config.routerContractId,
-      'execute_route',
+    const xdr = await buildRouterTx(sourceAddress, 'execute_route',
       [
         StellarClient.toAddress(sourceAddress),
         StellarClient.toAddress(tokenIn),
@@ -1460,6 +1530,7 @@ app.post('/api/swap/build', async (req, res) => {
             venueId: i.venueId,
             amountIn: i.amountIn,
             minAmountOut: i.minAmountOut,
+            data: i.data,
           }))
         ),
         ...surplusArg(route.totalExpectedOut),
@@ -1878,7 +1949,7 @@ app.get('/api/twap/recommend', async (req, res) => {
         tokenOut,
         amountIn,
         50,
-        { executableOnly: true },
+        { executableOnly: true, noVenueData: true },
         { in: decIn, out: decimalsForSac(tokenOut) }
       );
       impactBps = Math.max(0, route.priceImpactBps ?? 0);
@@ -1915,7 +1986,7 @@ app.get('/api/twap/recommend', async (req, res) => {
             tokenOut,
             sliceIn,
             50,
-            { executableOnly: true },
+            { executableOnly: true, noVenueData: true },
             { in: decIn, out: decimalsForSac(tokenOut) }
           );
           sliceCostBps = await fairValue.vsOracleBps({
@@ -2258,6 +2329,7 @@ async function assertRelayable(signedXdr: string): Promise<void> {
       config.aquaAdapterContractId,
       config.sushiAdapterContractId,
       config.curveAdapterContractId,
+      config.axisAdapterContractId,
       config.rfqContractId,
     ].filter(Boolean)
   );
@@ -2468,6 +2540,7 @@ app.get('/api/health', async (_req, res) => {
       router: config.routerContractId,
       feeVault: config.feeVaultContractId,
     },
+    axis: axisAdapter ? await axisAdapter.status().catch(() => null) : null,
     // Launch-readiness readout: adapter registered, factory armed or not.
     curve: config.curveAdapterContractId
       ? {
@@ -2720,6 +2793,7 @@ app.post('/v1/quote/build', v1Auth, async (req, res) => {
         venueId: i.venueId,
         amountIn: i.amountIn,
         minAmountOut: i.minAmountOut,
+        data: i.data,
       }))
     );
     const baseArgs = [
@@ -2731,14 +2805,14 @@ app.post('/v1/quote/build', v1Auth, async (req, res) => {
       segArgs,
     ];
     const xdr = usePartnerSplit
-      ? await stellar.buildTransaction(from, config.routerContractId, 'execute_route_partner', [
+      ? await buildRouterTx(from, 'execute_route_partner', [
           ...baseArgs,
           StellarClient.toAddress(referralAddress as string),
           // Contract takes per-100k (0.1 bp granularity): bps * 10
           StellarClient.toI128(BigInt(feeBps * 10)),
           ...surplusArg(route.totalExpectedOut),
         ])
-      : await stellar.buildTransaction(from, config.routerContractId, 'execute_route', [
+      : await buildRouterTx(from, 'execute_route', [
           ...baseArgs,
           ...surplusArg(route.totalExpectedOut),
         ]);

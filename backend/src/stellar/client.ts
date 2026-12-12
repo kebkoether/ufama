@@ -16,6 +16,7 @@ import {
   Address,
   Asset,
   Operation,
+  SorobanDataBuilder,
   nativeToScVal,
   scValToNative,
   xdr,
@@ -179,8 +180,25 @@ export class StellarClient {
 
   /** Latest ledger sequence — needed to compute expiry / timer offsets. */
   async getLatestLedger(): Promise<number> {
-    const response = await this.rpc('getLatestLedger', (s) => s.getLatestLedger());
+    const response = await this.rpc('getLatestLedger', (s) => StellarClient.rawLatestLedger(s));
     return response.sequence;
+  }
+
+  /**
+   * getLatestLedger WITHOUT decoding the ledger header. The SDK's parsed
+   * variant decodes headerXdr, and SDK 17.2.1 cannot decode protocol-30
+   * headers ("LedgerHeader.scpValue.ext.v: unknown enum value 3") — which
+   * failed every caller (order expiries, RFQ, TWAP keeper) and made the
+   * health probe mark a healthy primary as down. Only the sequence is
+   * ever needed here, so read the raw response.
+   */
+  private static async rawLatestLedger(s: rpc.Server): Promise<{ sequence: number }> {
+    const raw = await (s as any)._getLatestLedger();
+    const sequence = Number(raw?.sequence);
+    if (!Number.isInteger(sequence) || sequence <= 0) {
+      throw new Error('getLatestLedger returned no sequence');
+    }
+    return { sequence };
   }
 
   /**
@@ -204,7 +222,7 @@ export class StellarClient {
     let error: string | undefined;
     try {
       const r = await withTimeout(
-        primary.server.getLatestLedger(),
+        StellarClient.rawLatestLedger(primary.server),
         RPC_PROBE_TIMEOUT_MS,
         'probe'
       );
@@ -376,6 +394,52 @@ export class StellarClient {
     );
     const preparedTx = rpc.assembleTransaction(tx, simResult);
     return preparedTx.build().toXdr();
+  }
+
+  /**
+   * Like buildTransaction, but lets the caller amend the simulated
+   * Soroban data (footprint / resources / resource fee) before the
+   * transaction is finalized. Used for AXIS swaps, whose footprint must
+   * cover listed orders the simulation did not happen to cross.
+   */
+  async buildTransactionPatched(
+    sourceAddress: string,
+    contractId: string,
+    method: string,
+    args: xdr.ScVal[],
+    patch: (data: SorobanDataBuilder) => Promise<number>
+  ): Promise<string> {
+    const { tx, simResult } = await this.simulateInvocation(
+      sourceAddress,
+      contractId,
+      method,
+      args
+    );
+    const assembled = rpc.assembleTransaction(tx, simResult).build();
+    // Archived entries need a restore first; patching on top of a restore
+    // preamble is not meaningful — return the plain assembly.
+    if ((simResult as any).restorePreamble) return assembled.toXdr();
+    const data = simResult.transactionData;
+    const added = await patch(data);
+    if (added === 0) return assembled.toXdr();
+    // cloneFrom strips the old resource fee from the total and re-adds
+    // the patched one, so the inclusion bid is preserved.
+    return TransactionBuilder.cloneFrom(assembled, {
+      sorobanData: data.build(),
+      timebounds: undefined,
+    } as any)
+      .setTimeout(300)
+      .build()
+      .toXdr();
+  }
+
+  /** Raw ledger entries by key (failover-aware). */
+  async getLedgerEntries(
+    keys: xdr.LedgerKey[]
+  ): Promise<Array<{ key: xdr.LedgerKey; val: xdr.LedgerEntryData }>> {
+    if (keys.length === 0) return [];
+    const res = await this.rpc('getLedgerEntries', (s) => s.getLedgerEntries(...keys));
+    return res.entries.map((e) => ({ key: e.key, val: e.val }));
   }
 
   /**
@@ -598,13 +662,27 @@ export class StellarClient {
   }
 
   /**
-   * Encode Vec<RouteSegment> for the Router contract.
+   * Router v1.3 adds a `data: Bytes` field to RouteSegment and PathLeg
+   * (venue data, e.g. AXIS order ids). A contracttype struct must be
+   * sent with EXACTLY its fields, so this is a deploy-coupled switch:
+   * true only once ROUTER_CONTRACT_ID points at a v1.3 Router
+   * (env ROUTER_VENUE_DATA=1). Set once at startup.
+   */
+  static routerVenueData = false;
+
+  /**
+   * Encode Vec<RouteSegment>.
    * Struct fields encode as an ScMap with keys in lexicographic order:
-   * amount_in < min_amount_out < venue_id.
+   * amount_in < data < min_amount_out < venue_id.
+   *
+   * `target`: 'router' includes `data` when the Router is v1.3;
+   * 'twap' never does — TwapBook has its own RouteSegment (no data).
    */
   static toRouteSegments(
-    segments: Array<{ venueId: number; amountIn: bigint; minAmountOut: bigint }>
+    segments: Array<{ venueId: number; amountIn: bigint; minAmountOut: bigint; data?: Buffer }>,
+    target: 'router' | 'twap' = 'router'
   ): xdr.ScVal {
+    const withData = target === 'router' && StellarClient.routerVenueData;
     return xdr.ScVal.scvVec(
       segments.map((seg) =>
         xdr.ScVal.scvMap([
@@ -612,6 +690,14 @@ export class StellarClient {
             key: xdr.ScVal.scvSymbol('amount_in'),
             val: nativeToScVal(seg.amountIn, { type: 'i128' }),
           }),
+          ...(withData
+            ? [
+                new xdr.ScMapEntry({
+                  key: xdr.ScVal.scvSymbol('data'),
+                  val: xdr.ScVal.scvBytes(seg.data ?? Buffer.alloc(0)),
+                }),
+              ]
+            : []),
           new xdr.ScMapEntry({
             key: xdr.ScVal.scvSymbol('min_amount_out'),
             val: nativeToScVal(seg.minAmountOut, { type: 'i128' }),
@@ -638,7 +724,7 @@ export class StellarClient {
   static toPathHops(
     hops: Array<{
       tokenOut: string;
-      legs: Array<{ venueId: number; weightBps: number; minAmountOut: bigint }>;
+      legs: Array<{ venueId: number; weightBps: number; minAmountOut: bigint; data?: Buffer }>;
     }>
   ): xdr.ScVal {
     return xdr.ScVal.scvVec(
@@ -649,6 +735,15 @@ export class StellarClient {
             val: xdr.ScVal.scvVec(
               h.legs.map((l) =>
                 xdr.ScVal.scvMap([
+                  // PathLeg v1.3: data < min_amount_out < venue_id < weight_bps
+                  ...(StellarClient.routerVenueData
+                    ? [
+                        new xdr.ScMapEntry({
+                          key: xdr.ScVal.scvSymbol('data'),
+                          val: xdr.ScVal.scvBytes(l.data ?? Buffer.alloc(0)),
+                        }),
+                      ]
+                    : []),
                   new xdr.ScMapEntry({
                     key: xdr.ScVal.scvSymbol('min_amount_out'),
                     val: nativeToScVal(l.minAmountOut, { type: 'i128' }),

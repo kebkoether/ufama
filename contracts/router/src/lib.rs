@@ -2,7 +2,7 @@
 
 use soroban_sdk::{
     contract, contractimpl, contracttype, contracterror,
-    symbol_short, token, Address, Env, IntoVal, Symbol, Vec, I256,
+    symbol_short, token, Address, Bytes, Env, IntoVal, Symbol, Vec, I256,
 };
 
 /// Protocol fee per 100,000 of total output (rounded up). Admin-settable
@@ -62,6 +62,14 @@ pub struct RouteSegment {
     pub amount_in: i128,
     /// Minimum token_out expected from this leg
     pub min_amount_out: i128,
+    /// Opaque venue data, forwarded verbatim to the adapter. EMPTY for
+    /// pool venues (Aqua / Sushi / Curve), which need nothing beyond the
+    /// pair. Order-book venues that do no on-chain matching (AXIS) need
+    /// the caller to name the maker orders to cross — that list rides
+    /// here, in the adapter's own encoding. The Router never interprets
+    /// it; whatever it says, the leg is still bounded by min_amount_out
+    /// and the route by the user's min_total_out.
+    pub data: Bytes,
 }
 
 /// One venue's share of a single hop in an atomic path. Amounts are NOT
@@ -78,6 +86,8 @@ pub struct PathLeg {
     pub weight_bps: i128,
     /// Per-leg minimum output (0 = rely on the final min)
     pub min_amount_out: i128,
+    /// Opaque venue data (see RouteSegment::data); empty for pool venues
+    pub data: Bytes,
 }
 
 /// One hop of an atomic path: swap the carried balance into `token_out`
@@ -131,6 +141,9 @@ pub enum RouterError {
 // Venue adapters are called via dynamic cross-contract invocation.
 // Funds flow: the router PUSHES token_in to the adapter, then invokes
 // `swap`; the adapter executes on its venue and pushes token_out back.
+// A leg that carries venue data is delivered through `swap_data` (same
+// arguments plus the data) — adapters that need none never see it, so
+// the pool adapters deployed before v1.3 work unchanged.
 // (Direct transfers use invoker auth — no allowance juggling between
 // our own contracts.)
 
@@ -356,17 +369,14 @@ impl Router {
                     .get(&DataKey::Venue(leg.venue_id))
                     .ok_or(RouterError::VenueNotFound)?;
                 carry_client.transfer(&env.current_contract_address(), &venue, &leg_in);
-                let received: i128 = env.invoke_contract(
+                let received = Self::invoke_venue(
+                    &env,
                     &venue,
-                    &Symbol::new(&env, "swap"),
-                    soroban_sdk::vec![
-                        &env,
-                        env.current_contract_address().into_val(&env),
-                        carry_token.into_val(&env),
-                        hop.token_out.into_val(&env),
-                        leg_in.into_val(&env),
-                        leg.min_amount_out.into_val(&env),
-                    ],
+                    &carry_token,
+                    &hop.token_out,
+                    leg_in,
+                    leg.min_amount_out,
+                    &leg.data,
                 );
                 if received < leg.min_amount_out {
                     return Err(RouterError::InsufficientOutput);
@@ -585,6 +595,7 @@ impl Router {
             venue_id,
             amount_in,
             min_amount_out,
+            data: Bytes::new(&env),
         };
         let segments = soroban_sdk::vec![&env, segment];
         Self::execute_route(
@@ -734,19 +745,14 @@ impl Router {
                 &seg.amount_in,
             );
 
-            // Adapter interface:
-            // swap(recipient, token_in, token_out, amount_in, min_out) -> i128
-            let amount_received: i128 = env.invoke_contract(
+            let amount_received = Self::invoke_venue(
+                env,
                 &venue_contract,
-                &Symbol::new(env, "swap"),
-                soroban_sdk::vec![
-                    env,
-                    env.current_contract_address().into_val(env),
-                    token_in.into_val(env),
-                    token_out.into_val(env),
-                    seg.amount_in.into_val(env),
-                    seg.min_amount_out.into_val(env),
-                ],
+                token_in,
+                token_out,
+                seg.amount_in,
+                seg.min_amount_out,
+                &seg.data,
             );
 
             if amount_received < seg.min_amount_out {
@@ -756,6 +762,36 @@ impl Router {
         }
 
         Ok(total_out)
+    }
+
+    /// Call a venue adapter for one leg (input already pushed to it).
+    ///
+    /// Adapter interface:
+    ///   swap(recipient, token_in, token_out, amount_in, min_out) -> i128
+    ///   swap_data(recipient, token_in, token_out, amount_in, min_out,
+    ///             data: Bytes) -> i128          — legs with venue data
+    fn invoke_venue(
+        env: &Env,
+        venue: &Address,
+        token_in: &Address,
+        token_out: &Address,
+        amount_in: i128,
+        min_amount_out: i128,
+        data: &Bytes,
+    ) -> i128 {
+        let mut args = soroban_sdk::vec![
+            env,
+            env.current_contract_address().into_val(env),
+            token_in.into_val(env),
+            token_out.into_val(env),
+            amount_in.into_val(env),
+            min_amount_out.into_val(env),
+        ];
+        if data.is_empty() {
+            return env.invoke_contract(venue, &Symbol::new(env, "swap"), args);
+        }
+        args.push_back(data.into_val(env));
+        env.invoke_contract(venue, &Symbol::new(env, "swap_data"), args)
     }
 
     fn fee_per_100k(env: &Env) -> i128 {

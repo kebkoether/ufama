@@ -159,7 +159,9 @@ export class TimerSweepService {
         tokenOutAddress,
         remaining,
         50,
-        { executableOnly: true }
+        // Keeper transactions are built without the AXIS footprint
+        // completion, so order-book venues are left out of sweeps.
+        { executableOnly: true, noVenueData: true }
       );
     } catch (err) {
       console.log(`[TimerSweep] No executable route for order #${orderId} — will retry next sweep`);
