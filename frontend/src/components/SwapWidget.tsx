@@ -221,9 +221,9 @@ function TokenDropdown({
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          background: '#1e2433',
-          border: open ? '1px solid #6366f1' : '1px solid #2a3040',
-          borderRadius: '12px',
+          background: '#1c212b',
+          border: open ? '1px solid #3f83d9' : '1px solid #2b313d',
+          borderRadius: '8px',
           padding: '8px 12px 8px 8px',
           cursor: 'pointer',
           color: '#e1e4ea',
@@ -245,9 +245,9 @@ function TokenDropdown({
             position: 'absolute',
             top: 'calc(100% + 4px)',
             right: 0,
-            background: '#1a1f2e',
-            border: '1px solid #252a3a',
-            borderRadius: '14px',
+            background: '#181c24',
+            border: '1px solid #262b36',
+            borderRadius: '8px',
             padding: '4px',
             minWidth: '220px',
             maxHeight: '320px',
@@ -265,8 +265,8 @@ function TokenDropdown({
               margin: '4px',
               padding: '9px 12px',
               background: '#0d1117',
-              border: '1px solid #252a3a',
-              borderRadius: '10px',
+              border: '1px solid #262b36',
+              borderRadius: '6px',
               color: '#e1e4ea',
               fontSize: '13px',
               outline: 'none',
@@ -298,16 +298,16 @@ function TokenDropdown({
                   gap: '10px',
                   width: '100%',
                   padding: '10px 12px',
-                  background: token.symbol === selected ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
+                  background: token.symbol === selected ? 'rgba(63, 131, 217, 0.1)' : 'transparent',
                   border: 'none',
-                  borderRadius: '10px',
+                  borderRadius: '6px',
                   cursor: isComingSoon ? 'default' : 'pointer',
                   color: isComingSoon ? '#3a3f4c' : '#e1e4ea',
                   fontSize: '14px',
                   opacity: isComingSoon ? 0.5 : 1,
                 }}
-                onMouseEnter={(e) => { if (!isComingSoon) e.currentTarget.style.background = 'rgba(99,102,241,0.08)'; }}
-                onMouseLeave={(e) => { if (!isComingSoon) e.currentTarget.style.background = token.symbol === selected ? 'rgba(99,102,241,0.1)' : 'transparent'; }}
+                onMouseEnter={(e) => { if (!isComingSoon) e.currentTarget.style.background = 'rgba(63, 131, 217,0.08)'; }}
+                onMouseLeave={(e) => { if (!isComingSoon) e.currentTarget.style.background = token.symbol === selected ? 'rgba(63, 131, 217,0.1)' : 'transparent'; }}
               >
                 <TokenIcon symbol={token.symbol} color={token.color} size={32} />
                 <div style={{ textAlign: 'left', flex: 1 }}>
@@ -418,9 +418,9 @@ function InputPanel({
     <div
       style={{
         background: '#0d1117',
-        borderRadius: '16px',
+        borderRadius: '8px',
         padding: '16px 18px',
-        border: '1px solid #161b26',
+        border: '1px solid #151921',
       }}
     >
       {/* Header row */}
@@ -461,7 +461,7 @@ function InputPanel({
                     width: '9px',
                     height: '9px',
                     borderRadius: '50%',
-                    background: '#6366f1',
+                    background: '#3f83d9',
                     display: 'inline-block',
                     animation: `ufamaDotHop 0.9s ${i * 0.15}s ease-in-out infinite`,
                   }}
@@ -1210,13 +1210,13 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
   return (
     <div
       style={{
-        background: '#131722',
-        border: '1px solid #1a1f2e',
-        borderRadius: '20px',
+        background: '#12151b',
+        border: '1px solid #181c24',
+        borderRadius: '8px',
       }}
     >
       {/* Mode tabs */}
-      <div style={{ display: 'flex', borderBottom: '1px solid #1a1f2e' }}>
+      <div style={{ display: 'flex', borderBottom: '1px solid #181c24' }}>
         {([
           { key: 'instant' as const, label: 'Instant Swap', desc: 'Fills now via DEXs · venue fees only' },
           { key: 'p2p' as const, label: 'RFQ', desc: 'Firm quotes at NAV · 0.5 bps' },
@@ -1248,7 +1248,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
               padding: '14px 16px 12px',
               background: 'transparent',
               border: 'none',
-              borderBottom: mode === tab.key ? '2px solid #6366f1' : '2px solid transparent',
+              borderBottom: mode === tab.key ? '2px solid #3f83d9' : '2px solid transparent',
               cursor: 'pointer',
               textAlign: 'center',
             }}
@@ -1256,7 +1256,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
             <div style={{ fontSize: '14px', fontWeight: 600, color: mode === tab.key ? '#e1e4ea' : '#565b68' }}>
               {tab.label}
             </div>
-            <div style={{ fontSize: '11px', color: mode === tab.key ? '#6366f1' : '#3a3f4c', marginTop: '2px' }}>
+            <div style={{ fontSize: '11px', color: mode === tab.key ? '#3f83d9' : '#3a3f4c', marginTop: '2px' }}>
               {tab.desc}
             </div>
           </button>
@@ -1285,17 +1285,17 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
             style={{
               width: '36px',
               height: '36px',
-              borderRadius: '10px',
-              background: '#1a1f2e',
-              border: '3px solid #131722',
+              borderRadius: '6px',
+              background: '#181c24',
+              border: '3px solid #12151b',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
               color: '#8a8f9c',
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = '#252a3a'; e.currentTarget.style.color = '#e1e4ea'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = '#1a1f2e'; e.currentTarget.style.color = '#8a8f9c'; }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#262b36'; e.currentTarget.style.color = '#e1e4ea'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#181c24'; e.currentTarget.style.color = '#8a8f9c'; }}
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
               <path d="M7 2v10M7 12l3-3M7 12l-3-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -1344,7 +1344,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
 
         {/* Instant options: slippage tolerance */}
         {mode === 'instant' && (
-          <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: '#161b26', borderRadius: '12px', border: '1px solid #252a3a' }}>
+          <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: '#151921', borderRadius: '8px', border: '1px solid #262b36' }}>
             <span style={{ fontSize: '12px', color: '#8a8f9c' }}>Slippage tolerance</span>
             <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
               {[25, 50, 100].map((bps) => (
@@ -1353,9 +1353,9 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                   onClick={() => setInstantSlippageBps(bps)}
                   style={{
                     padding: '5px 10px',
-                    borderRadius: '7px',
-                    border: instantSlippageBps === bps ? '1px solid #6366f1' : '1px solid #1a1f2e',
-                    background: instantSlippageBps === bps ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
+                    borderRadius: '5px',
+                    border: instantSlippageBps === bps ? '1px solid #3f83d9' : '1px solid #181c24',
+                    background: instantSlippageBps === bps ? 'rgba(63, 131, 217, 0.1)' : 'transparent',
                     color: instantSlippageBps === bps ? '#e1e4ea' : '#565b68',
                     fontSize: '11px',
                     fontWeight: 600,
@@ -1387,7 +1387,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                 title="Custom slippage tolerance, in percent"
                 style={{
                   width: '72px', padding: '5px 8px', background: '#0d1117',
-                  border: '1px dashed #2a3040', borderRadius: '7px',
+                  border: '1px dashed #2b313d', borderRadius: '5px',
                   color: '#e1e4ea', fontSize: '11px', outline: 'none',
                   textAlign: 'center',
                 }}
@@ -1399,7 +1399,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
         {/* TWAP Options: duration, limit, participation */}
         {mode === 'twap' && (
           <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ background: '#161b26', borderRadius: '12px', padding: '14px', border: '1px solid #252a3a' }}>
+            <div style={{ background: '#151921', borderRadius: '8px', padding: '14px', border: '1px solid #262b36' }}>
               <div style={{ fontSize: '12px', fontWeight: 700, color: '#8a8f9c', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
                 Execution window
               </div>
@@ -1421,9 +1421,9 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                       flex: 1,
                       minWidth: '52px',
                       padding: '10px 8px',
-                      borderRadius: '10px',
-                      border: twapDurationMin === opt.min ? '1px solid #6366f1' : '1px solid #1a1f2e',
-                      background: twapDurationMin === opt.min ? 'rgba(99, 102, 241, 0.08)' : 'transparent',
+                      borderRadius: '6px',
+                      border: twapDurationMin === opt.min ? '1px solid #3f83d9' : '1px solid #181c24',
+                      background: twapDurationMin === opt.min ? 'rgba(63, 131, 217, 0.08)' : 'transparent',
                       cursor: 'pointer',
                       color: twapDurationMin === opt.min ? '#e1e4ea' : '#565b68',
                       fontSize: '13px',
@@ -1437,7 +1437,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
 
               {/* Size-aware window suggestion, with its liability language */}
               {twapRec && (
-                <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: '8px', background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.25)' }}>
+                <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: '6px', background: 'rgba(63, 131, 217,0.06)', border: '1px solid rgba(63, 131, 217,0.25)' }}>
                   <div style={{ fontSize: '12px', color: '#a5b4fc' }}>
                     {twapRec.recommendedMinutes <= 0
                       ? '💡 For this size, an instant swap likely beats a TWAP.'
@@ -1463,8 +1463,8 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                     onChange={(e) => setTwapLimitPrice(e.target.value)}
                     placeholder="e.g. 0.9995"
                     style={{
-                      width: '100%', background: '#0d1117', border: '1px solid #1a1f2e',
-                      borderRadius: '8px', padding: '8px 10px', color: '#e1e4ea',
+                      width: '100%', background: '#0d1117', border: '1px solid #181c24',
+                      borderRadius: '6px', padding: '8px 10px', color: '#e1e4ea',
                       fontSize: '13px', outline: 'none',
                     }}
                   />
@@ -1482,9 +1482,9 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                         key={pct}
                         onClick={() => setTwapMaxSlicePct(pct)}
                         style={{
-                          padding: '8px 10px', borderRadius: '8px',
-                          border: twapMaxSlicePct === pct ? '1px solid #6366f1' : '1px solid #1a1f2e',
-                          background: twapMaxSlicePct === pct ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
+                          padding: '8px 10px', borderRadius: '6px',
+                          border: twapMaxSlicePct === pct ? '1px solid #3f83d9' : '1px solid #181c24',
+                          background: twapMaxSlicePct === pct ? 'rgba(63, 131, 217, 0.1)' : 'transparent',
                           color: twapMaxSlicePct === pct ? '#e1e4ea' : '#565b68',
                           fontSize: '12px', fontWeight: 600, cursor: 'pointer',
                         }}
@@ -1563,10 +1563,10 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
             {p2pLive(tokenIn) && p2pLive(tokenOut) && (
             <div
               style={{
-                background: '#161b26',
-                borderRadius: '12px',
+                background: '#151921',
+                borderRadius: '8px',
                 padding: '14px',
-                border: '1px solid #252a3a',
+                border: '1px solid #262b36',
               }}
             >
               <div style={{ fontSize: '12px', fontWeight: 700, color: '#8a8f9c', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
@@ -1583,9 +1583,9 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                     style={{
                       flex: 1,
                       padding: '10px 8px',
-                      borderRadius: '10px',
-                      border: priceMode === opt.key ? '1px solid #6366f1' : '1px solid #1a1f2e',
-                      background: priceMode === opt.key ? 'rgba(99, 102, 241, 0.08)' : 'transparent',
+                      borderRadius: '6px',
+                      border: priceMode === opt.key ? '1px solid #3f83d9' : '1px solid #181c24',
+                      background: priceMode === opt.key ? 'rgba(63, 131, 217, 0.08)' : 'transparent',
                       cursor: 'pointer',
                       textAlign: 'center',
                     }}
@@ -1593,7 +1593,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                     <div style={{ fontSize: '13px', fontWeight: 600, color: priceMode === opt.key ? '#e1e4ea' : '#565b68' }}>
                       {opt.label}
                     </div>
-                    <div style={{ fontSize: '10px', color: priceMode === opt.key ? '#6366f1' : '#3a3f4c', marginTop: '2px' }}>
+                    <div style={{ fontSize: '10px', color: priceMode === opt.key ? '#3f83d9' : '#3a3f4c', marginTop: '2px' }}>
                       {opt.desc}
                     </div>
                   </button>
@@ -1613,8 +1613,8 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                           style={{
                             padding: '4px 8px',
                             borderRadius: '6px',
-                            border: maxSlippageBps === bps ? '1px solid #6366f1' : '1px solid #1a1f2e',
-                            background: maxSlippageBps === bps ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
+                            border: maxSlippageBps === bps ? '1px solid #3f83d9' : '1px solid #181c24',
+                            background: maxSlippageBps === bps ? 'rgba(63, 131, 217, 0.1)' : 'transparent',
                             color: maxSlippageBps === bps ? '#e1e4ea' : '#565b68',
                             fontSize: '11px',
                             fontWeight: 600,
@@ -1642,10 +1642,10 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
             {p2pLive(tokenIn) && p2pLive(tokenOut) && (
             <div
               style={{
-                background: '#161b26',
-                borderRadius: '12px',
+                background: '#151921',
+                borderRadius: '8px',
                 padding: '14px',
-                border: '1px solid #252a3a',
+                border: '1px solid #262b36',
               }}
             >
               <div style={{ fontSize: '12px', fontWeight: 700, color: '#8a8f9c', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
@@ -1667,9 +1667,9 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                     onClick={() => { setAutoRouteMinutes(opt.mins); setP2pPlan(null); }}
                     style={{
                       padding: '8px 14px',
-                      borderRadius: '8px',
-                      border: autoRouteMinutes === opt.mins ? '1px solid #6366f1' : '1px solid #2a3040',
-                      background: autoRouteMinutes === opt.mins ? 'rgba(99, 102, 241, 0.15)' : 'rgba(255,255,255,0.03)',
+                      borderRadius: '6px',
+                      border: autoRouteMinutes === opt.mins ? '1px solid #3f83d9' : '1px solid #2b313d',
+                      background: autoRouteMinutes === opt.mins ? 'rgba(63, 131, 217, 0.15)' : 'rgba(255,255,255,0.03)',
                       color: autoRouteMinutes === opt.mins ? '#e1e4ea' : '#8a8f9c',
                       fontSize: '13px',
                       fontWeight: 600,
@@ -1707,7 +1707,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                 width: '10px',
                 height: '10px',
                 borderRadius: '50%',
-                border: '2px solid #6366f1',
+                border: '2px solid #3f83d9',
                 borderTopColor: 'transparent',
                 display: 'inline-block',
                 animation: 'ufamaSpin 0.7s linear infinite',
@@ -1722,7 +1722,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
           <div style={{
             marginTop: '10px',
             padding: '10px 12px',
-            borderRadius: '10px',
+            borderRadius: '6px',
             background: 'rgba(234, 179, 8, 0.08)',
             border: '1px solid rgba(234, 179, 8, 0.25)',
             color: '#eab308',
@@ -1738,7 +1738,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
             style={{
               marginTop: '10px',
               padding: '10px 12px',
-              borderRadius: '10px',
+              borderRadius: '6px',
               background: quote.priceImpactBlocked ? 'rgba(239, 68, 68, 0.1)' : 'rgba(234, 179, 8, 0.08)',
               border: quote.priceImpactBlocked ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid rgba(234, 179, 8, 0.25)',
               color: quote.priceImpactBlocked ? '#ef4444' : '#eab308',
@@ -1760,9 +1760,9 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
             style={{
               marginTop: '12px',
               background: '#0d1117',
-              borderRadius: '12px',
+              borderRadius: '8px',
               padding: '12px 14px',
-              border: '1px solid #161b26',
+              border: '1px solid #151921',
             }}
           >
             {(() => {
@@ -1810,7 +1810,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                 {
                   label: vsOracle !== null ? 'Total cost (vs oracle)' : 'Total cost',
                   value: costStr,
-                  color: vsOracle !== null && vsOracle < 0 ? '#22c55e' : '#6366f1',
+                  color: vsOracle !== null && vsOracle < 0 ? '#22c55e' : '#3f83d9',
                   bold: true,
                 },
               ];
@@ -1918,15 +1918,15 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                 width: '100%',
                 marginTop: '16px',
                 padding: '16px',
-                borderRadius: '14px',
+                borderRadius: '8px',
                 border: 'none',
                 background: !walletConnected
-                  ? 'linear-gradient(135deg, #6366f1, #7c3aed)'
+                  ? '#3f83d9'
                   : disabled
-                  ? '#1a1f2e'
+                  ? '#181c24'
                   : showGreen
-                  ? 'linear-gradient(135deg, #16a34a, #15803d)'
-                  : 'linear-gradient(135deg, #6366f1, #7c3aed)',
+                  ? '#16a34a'
+                  : '#3f83d9',
                 color: disabled && walletConnected ? '#565b68' : 'white',
                 fontSize: '16px',
                 fontWeight: 600,
@@ -1943,7 +1943,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
         {/* Transaction status card — pending / settled / failed */}
         {txStatus && (() => {
           const palette = {
-            confirming: { color: '#6366f1', bg: 'rgba(99,102,241,0.08)' },
+            confirming: { color: '#3f83d9', bg: 'rgba(63, 131, 217,0.08)' },
             success: { color: '#16a34a', bg: 'rgba(22,163,74,0.08)' },
             error: { color: '#dc2626', bg: 'rgba(220,38,38,0.08)' },
           }[txStatus.phase];
@@ -1952,7 +1952,7 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
               style={{
                 marginTop: '12px',
                 padding: '12px 14px',
-                borderRadius: '12px',
+                borderRadius: '8px',
                 border: `1px solid ${palette.color}55`,
                 background: palette.bg,
                 display: 'flex',

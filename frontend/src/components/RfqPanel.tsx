@@ -83,10 +83,10 @@ function ageLabel(sec: number | null): string {
 }
 
 const card: React.CSSProperties = {
-  background: '#161b26',
-  borderRadius: '12px',
+  background: '#151921',
+  borderRadius: '8px',
   padding: '12px 14px',
-  border: '1px solid #252a3a',
+  border: '1px solid #262b36',
 };
 
 export default function RfqPanel(p: Props) {
@@ -98,8 +98,8 @@ export default function RfqPanel(p: Props) {
     const pre = p.preview;
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <div style={{ ...card, background: 'rgba(99, 102, 241, 0.06)', border: '1px solid rgba(99, 102, 241, 0.15)' }}>
-          <div style={{ fontSize: '12px', fontWeight: 700, color: '#6366f1', marginBottom: '4px' }}>REQUEST FOR QUOTE</div>
+        <div style={{ ...card, background: 'rgba(63, 131, 217, 0.06)', border: '1px solid rgba(63, 131, 217, 0.15)' }}>
+          <div style={{ fontSize: '12px', fontWeight: 700, color: '#3f83d9', marginBottom: '4px' }}>REQUEST FOR QUOTE</div>
           <div style={{ fontSize: '13px', color: '#8a8f9c', lineHeight: 1.5 }}>
             Makers answer within seconds with firm prices pinned to NAV. Accept one and both legs
             settle in a single transaction — <strong style={{ color: '#e1e4ea' }}>no escrow</strong>,{' '}
@@ -156,7 +156,7 @@ export default function RfqPanel(p: Props) {
                     <span style={{ color: navColor(pre.bookVsNavBps), fontWeight: 600 }}> {navLabel(pre.bookVsNavBps)}</span>
                   </div>
                 )}
-                {pre.oracleOnChain && <Chip text="NAV band enforced on-chain" color="#6366f1" />}
+                {pre.oracleOnChain && <Chip text="NAV band enforced on-chain" color="#3f83d9" />}
               </>
             ) : null}
           </div>
@@ -196,7 +196,7 @@ export default function RfqPanel(p: Props) {
           )}
         </div>
         {ref.oracleOnChain && (
-          <Chip text="NAV band enforced on-chain" color="#6366f1" />
+          <Chip text="NAV band enforced on-chain" color="#3f83d9" />
         )}
         {ref.issuerNavAmountOut && (
           <div style={{ fontSize: '12px', color: '#8a8f9c', flexBasis: '100%' }}>
@@ -213,7 +213,7 @@ export default function RfqPanel(p: Props) {
             </span>
           </div>
         )}
-        <div style={{ marginLeft: 'auto', fontSize: '12px', color: collecting ? '#6366f1' : '#565b68', fontWeight: 600 }}>
+        <div style={{ marginLeft: 'auto', fontSize: '12px', color: collecting ? '#3f83d9' : '#565b68', fontWeight: 600 }}>
           {collecting
             ? `Collecting quotes · ${p.secondsLeft}s`
             : phase === 'accepting'
@@ -237,8 +237,8 @@ export default function RfqPanel(p: Props) {
             key={q.id}
             style={{
               ...card,
-              border: isBest ? '1px solid #22c55e' : '1px solid #252a3a',
-              background: isBest ? 'rgba(34,197,94,0.06)' : '#161b26',
+              border: isBest ? '1px solid #22c55e' : '1px solid #262b36',
+              background: isBest ? 'rgba(34,197,94,0.06)' : '#151921',
               display: 'flex',
               alignItems: 'center',
               gap: '12px',
@@ -247,7 +247,7 @@ export default function RfqPanel(p: Props) {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '13px', fontWeight: 600, color: '#e1e4ea' }}>{q.makerLabel}</span>
-                <Chip text="firm" color="#6366f1" />
+                <Chip text="firm" color="#3f83d9" />
                 {isBest && <Chip text="best" color="#22c55e" />}
                 {q.maxNavDevBps > 0 && <Chip text={`±${q.maxNavDevBps} bps band`} color="#8a8f9c" />}
               </div>
@@ -266,9 +266,9 @@ export default function RfqPanel(p: Props) {
               disabled={p.busy}
               style={{
                 padding: '10px 14px',
-                borderRadius: '10px',
+                borderRadius: '6px',
                 border: 'none',
-                background: p.busy ? '#1a1f2e' : 'linear-gradient(135deg, #16a34a, #15803d)',
+                background: p.busy ? '#181c24' : '#16a34a',
                 color: p.busy ? '#565b68' : 'white',
                 fontSize: '13px',
                 fontWeight: 600,
@@ -287,7 +287,7 @@ export default function RfqPanel(p: Props) {
         <div
           style={{
             ...card,
-            border: bookBeatsBest ? '1px solid #22c55e' : '1px solid #252a3a',
+            border: bookBeatsBest ? '1px solid #22c55e' : '1px solid #262b36',
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
@@ -317,8 +317,8 @@ export default function RfqPanel(p: Props) {
               disabled={p.busy}
               style={{
                 padding: '10px 14px',
-                borderRadius: '10px',
-                border: '1px solid #6366f1',
+                borderRadius: '6px',
+                border: '1px solid #3f83d9',
                 background: 'transparent',
                 color: '#e1e4ea',
                 fontSize: '13px',
@@ -338,7 +338,7 @@ export default function RfqPanel(p: Props) {
         <div
           style={{
             ...card,
-            border: ammBeatsBest ? '1px solid #22c55e' : '1px solid #252a3a',
+            border: ammBeatsBest ? '1px solid #22c55e' : '1px solid #262b36',
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
@@ -362,8 +362,8 @@ export default function RfqPanel(p: Props) {
             disabled={p.busy}
             style={{
               padding: '10px 14px',
-              borderRadius: '10px',
-              border: '1px solid #2a3040',
+              borderRadius: '6px',
+              border: '1px solid #2b313d',
               background: 'transparent',
               color: '#e1e4ea',
               fontSize: '13px',
@@ -385,7 +385,7 @@ export default function RfqPanel(p: Props) {
               width: '10px',
               height: '10px',
               borderRadius: '50%',
-              border: '2px solid #6366f1',
+              border: '2px solid #3f83d9',
               borderTopColor: 'transparent',
               display: 'inline-block',
               animation: 'ufamaSpin 0.7s linear infinite',
@@ -412,7 +412,7 @@ export default function RfqPanel(p: Props) {
               <button
                 onClick={p.onPostStanding}
                 disabled={p.busy}
-                style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #6366f1', background: 'rgba(99,102,241,0.1)', color: '#e1e4ea', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #3f83d9', background: 'rgba(63, 131, 217,0.1)', color: '#e1e4ea', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
               >
                 Post standing order{ref.oracleOnChain ? ' at NAV' : ''}
               </button>
@@ -420,14 +420,14 @@ export default function RfqPanel(p: Props) {
             {ammOut !== null && (
               <button
                 onClick={p.onUseAmm}
-                style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #2a3040', background: 'transparent', color: '#e1e4ea', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #2b313d', background: 'transparent', color: '#e1e4ea', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
               >
                 Take the DEX route
               </button>
             )}
             <button
               onClick={p.onCancel}
-              style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #2a3040', background: 'transparent', color: '#8a8f9c', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+              style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #2b313d', background: 'transparent', color: '#8a8f9c', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
             >
               Start over
             </button>

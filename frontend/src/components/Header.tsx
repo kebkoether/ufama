@@ -34,7 +34,7 @@ export default function Header() {
       style={{
         position: 'relative',
         zIndex: 10,
-        borderBottom: '1px solid #1a1f2e',
+        borderBottom: '1px solid #181c24',
         backdropFilter: 'blur(12px)',
         background: 'rgba(11, 14, 17, 0.8)',
       }}
@@ -104,10 +104,10 @@ export default function Header() {
               <button
                 onClick={() => setMenuOpen((v) => !v)}
                 style={{
-                  background: '#1a1f2e',
+                  background: '#181c24',
                   color: '#e1e4ea',
-                  border: menuOpen ? '1px solid #6366f1' : '1px solid #252a3a',
-                  borderRadius: '10px',
+                  border: menuOpen ? '1px solid #3f83d9' : '1px solid #262b36',
+                  borderRadius: '6px',
                   padding: '10px 16px',
                   fontSize: '14px',
                   fontWeight: 500,
@@ -128,9 +128,9 @@ export default function Header() {
                     position: 'absolute',
                     top: 'calc(100% + 6px)',
                     right: 0,
-                    background: '#131722',
-                    border: '1px solid #252a3a',
-                    borderRadius: '12px',
+                    background: '#12151b',
+                    border: '1px solid #262b36',
+                    borderRadius: '8px',
                     padding: '6px',
                     minWidth: '200px',
                     boxShadow: '0 16px 48px rgba(0,0,0,0.5)',
@@ -179,10 +179,10 @@ export default function Header() {
               onClick={connect}
               disabled={loading}
               style={{
-                background: 'linear-gradient(135deg, #6366f1, #7c3aed)',
+                background: '#3f83d9',
                 color: 'white',
                 border: 'none',
-                borderRadius: '10px',
+                borderRadius: '6px',
                 padding: '10px 20px',
                 fontSize: '14px',
                 fontWeight: 600,
@@ -207,7 +207,7 @@ const menuItemStyle: React.CSSProperties = {
   padding: '9px 10px',
   background: 'transparent',
   border: 'none',
-  borderRadius: '8px',
+  borderRadius: '6px',
   color: '#e1e4ea',
   fontSize: '13px',
   cursor: 'pointer',

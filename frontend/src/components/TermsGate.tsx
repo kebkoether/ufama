@@ -43,9 +43,9 @@ export default function TermsGate({
         style={{
           width: '100%',
           maxWidth: '520px',
-          background: '#131722',
-          border: '1px solid #252a3a',
-          borderRadius: '16px',
+          background: '#12151b',
+          border: '1px solid #262b36',
+          borderRadius: '8px',
           padding: '24px',
           boxShadow: '0 24px 64px rgba(0,0,0,0.6)',
         }}
@@ -61,7 +61,7 @@ export default function TermsGate({
         <ul style={{ listStyle: 'none', display: 'grid', gap: '10px', marginBottom: '18px' }}>
           {ACK_STATEMENTS.map((s, i) => (
             <li key={i} style={{ display: 'flex', gap: '10px', fontSize: '13px', color: '#c4cad6', lineHeight: 1.55 }}>
-              <span style={{ color: '#6366f1', fontWeight: 700, flexShrink: 0 }}>{i + 1}.</span>
+              <span style={{ color: '#3f83d9', fontWeight: 700, flexShrink: 0 }}>{i + 1}.</span>
               <span>{s}</span>
             </li>
           ))}
@@ -74,8 +74,8 @@ export default function TermsGate({
             gap: '10px',
             padding: '12px',
             background: '#0d1117',
-            border: '1px solid #1a1f2e',
-            borderRadius: '10px',
+            border: '1px solid #181c24',
+            borderRadius: '6px',
             cursor: 'pointer',
             marginBottom: '16px',
             fontSize: '13px',
@@ -87,13 +87,13 @@ export default function TermsGate({
             type="checkbox"
             checked={checked}
             onChange={(e) => setChecked(e.target.checked)}
-            style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#6366f1', flexShrink: 0 }}
+            style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#3f83d9', flexShrink: 0 }}
           />
           <span>
             I confirm all three statements and accept the{' '}
-            <a href="/terms" target="_blank" rel="noopener" style={{ color: '#818cf8' }}>Terms of Use</a>
+            <a href="/terms" target="_blank" rel="noopener" style={{ color: '#6aa3ea' }}>Terms of Use</a>
             {' '}and{' '}
-            <a href="/privacy" target="_blank" rel="noopener" style={{ color: '#818cf8' }}>Privacy Notice</a>
+            <a href="/privacy" target="_blank" rel="noopener" style={{ color: '#6aa3ea' }}>Privacy Notice</a>
             {' '}(revision {TERMS_VERSION}).
           </span>
         </label>
@@ -104,8 +104,8 @@ export default function TermsGate({
             style={{
               background: 'transparent',
               color: '#8a8f9c',
-              border: '1px solid #252a3a',
-              borderRadius: '10px',
+              border: '1px solid #262b36',
+              borderRadius: '6px',
               padding: '10px 16px',
               fontSize: '14px',
               fontWeight: 500,
@@ -118,10 +118,10 @@ export default function TermsGate({
             onClick={() => onDecide(true)}
             disabled={!checked}
             style={{
-              background: checked ? 'linear-gradient(135deg, #6366f1, #7c3aed)' : '#1a1f2e',
+              background: checked ? '#3f83d9' : '#181c24',
               color: checked ? 'white' : '#565b68',
               border: 'none',
-              borderRadius: '10px',
+              borderRadius: '6px',
               padding: '10px 18px',
               fontSize: '14px',
               fontWeight: 600,

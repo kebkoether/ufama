@@ -34,7 +34,7 @@ interface RoutePreviewProps {
 }
 
 const VENUE_COLORS: Record<string, string> = {
-  SwapBook: '#6366f1',
+  SwapBook: '#3f83d9',
   StellarDEX: '#4fc3f7',
   Aqua: '#06b6d4',
   SushiSwap: '#ec4899',
@@ -55,8 +55,8 @@ function TokenNode({ symbol }: { symbol: string }) {
         display: 'flex',
         alignItems: 'center',
         gap: '6px',
-        background: '#1e2433',
-        border: '1px solid #2a3040',
+        background: '#1c212b',
+        border: '1px solid #2b313d',
         borderRadius: '999px',
         padding: '5px 12px',
         fontSize: '13px',
@@ -71,7 +71,7 @@ function TokenNode({ symbol }: { symbol: string }) {
           width: '8px',
           height: '8px',
           borderRadius: '50%',
-          background: '#6366f1',
+          background: '#3f83d9',
           display: 'inline-block',
         }}
       />
@@ -214,9 +214,9 @@ export default function RoutePreview({ route }: RoutePreviewProps) {
   return (
     <div
       style={{
-        background: '#131722',
-        border: '1px solid #1a1f2e',
-        borderRadius: '16px',
+        background: '#12151b',
+        border: '1px solid #181c24',
+        borderRadius: '8px',
         padding: '16px 18px',
       }}
     >
@@ -328,7 +328,7 @@ export default function RoutePreview({ route }: RoutePreviewProps) {
           style={{
             marginTop: '12px',
             paddingTop: '12px',
-            borderTop: '1px solid #1a1f2e',
+            borderTop: '1px solid #181c24',
             display: 'flex',
             flexDirection: 'column',
             gap: '4px',
@@ -354,7 +354,7 @@ export default function RoutePreview({ route }: RoutePreviewProps) {
                       ? '#dc2626' // strong deviation from fair — warn
                       : route.vsOracleBps > 100
                       ? '#eab308'
-                      : '#6366f1',
+                      : '#3f83d9',
                 }}
               >
                 {route.vsOracleBps < 0
