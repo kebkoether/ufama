@@ -109,7 +109,14 @@ export class RoutingEngine {
     tokenOut: string,
     amountIn: bigint,
     slippageBps: number = 50, // default 0.5% slippage tolerance
-    opts: { executableOnly?: boolean; includeClassicDex?: boolean } = {},
+    opts: {
+      executableOnly?: boolean;
+      includeClassicDex?: boolean;
+      /** Drop venues whose legs need venue data (AXIS) — for routes
+       *  executed by contracts that only speak the plain adapter `swap`
+       *  (TwapBook slices). */
+      noVenueData?: boolean;
+    } = {},
     decimals: { in: number; out: number } = { in: 7, out: 7 },
   ): Promise<Route> {
     // 1. Get all available venues
@@ -121,6 +128,10 @@ export class RoutingEngine {
       venues = venues.filter(
         (v) => v.executable || (opts.includeClassicDex === true && v.venueId === 3)
       );
+    }
+
+    if (opts.noVenueData) {
+      venues = venues.filter((v) => !v.needsVenueData);
     }
 
     if (venues.length === 0) {

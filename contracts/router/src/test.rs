@@ -44,6 +44,33 @@ impl MockVenue {
         );
         out
     }
+
+    /// Data-carrying entry point: pays `data[0]` percent of the plain
+    /// rate, so a test can prove the Router forwarded the bytes verbatim
+    /// and picked this entry point over `swap`.
+    pub fn swap_data(
+        env: Env,
+        recipient: Address,
+        _token_in: Address,
+        token_out: Address,
+        amount_in: i128,
+        _min_amount_out: i128,
+        data: soroban_sdk::Bytes,
+    ) -> i128 {
+        let rate: i128 = env
+            .storage()
+            .instance()
+            .get(&symbol_short!("rate"))
+            .unwrap();
+        let pct = data.get(0).unwrap() as i128;
+        let out = amount_in * rate / 10_000 * pct / 100;
+        token::Client::new(&env, &token_out).transfer(
+            &env.current_contract_address(),
+            &recipient,
+            &out,
+        );
+        out
+    }
 }
 
 // ─── Test setup ─────────────────────────────────────────
@@ -109,11 +136,12 @@ fn setup(venue_rate_bps: i128) -> TestCtx {
     }
 }
 
-fn seg(venue_id: u32, amount_in: i128, min_amount_out: i128) -> RouteSegment {
+fn seg(env: &Env, venue_id: u32, amount_in: i128, min_amount_out: i128) -> RouteSegment {
     RouteSegment {
         venue_id,
         amount_in,
         min_amount_out,
+        data: soroban_sdk::Bytes::new(env),
     }
 }
 
@@ -125,7 +153,7 @@ fn test_execute_route_fee_on_total() {
     let client = RouterClient::new(&t.env, &t.router_id);
 
     let amount = 10_000_0000000i128;
-    let segments = soroban_sdk::vec![&t.env, seg(1, amount, amount)];
+    let segments = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, amount)];
     // fee = ceil(1e11 * 5 / 1e5) = 5_000_000
     let expected_net = amount - 5_000_000;
 
@@ -149,7 +177,7 @@ fn test_execute_route_insufficient_output_reverts() {
     let client = RouterClient::new(&t.env, &t.router_id);
 
     let amount = 10_000_0000000i128;
-    let segments = soroban_sdk::vec![&t.env, seg(1, amount, 0)];
+    let segments = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, 0)];
     let res = client.try_execute_route(
         &t.user, &t.token_a, &t.token_b,
         &amount, &(amount - 5_000_000), &segments, &0,
@@ -169,19 +197,19 @@ fn test_execute_route_segment_validation() {
     let amount = 10_000_0000000i128;
 
     // Sum mismatch
-    let bad_sum = soroban_sdk::vec![&t.env, seg(1, amount / 2, 0)];
+    let bad_sum = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount / 2, 0)];
     assert!(client
         .try_execute_route(&t.user, &t.token_a, &t.token_b, &amount, &1, &bad_sum, &0)
         .is_err());
 
     // Non-positive segment amount
-    let bad_seg = soroban_sdk::vec![&t.env, seg(1, -1, 0), seg(1, amount + 1, 0)];
+    let bad_seg = soroban_sdk::vec![&t.env, seg(&t.env, 1, -1, 0), seg(&t.env, 1, amount + 1, 0)];
     assert!(client
         .try_execute_route(&t.user, &t.token_a, &t.token_b, &amount, &1, &bad_seg, &0)
         .is_err());
 
     // Unknown venue
-    let bad_venue = soroban_sdk::vec![&t.env, seg(99, amount, 0)];
+    let bad_venue = soroban_sdk::vec![&t.env, seg(&t.env, 99, amount, 0)];
     assert!(client
         .try_execute_route(&t.user, &t.token_a, &t.token_b, &amount, &1, &bad_venue, &0)
         .is_err());
@@ -205,7 +233,7 @@ fn test_route_expired_order_pays_maker_atomically() {
 
     t.env.ledger().with_mut(|li| li.sequence_number = 200);
 
-    let segments = soroban_sdk::vec![&t.env, seg(1, amount, min_out)];
+    let segments = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, min_out)];
     let maker_received = router.route_expired_order(&order_id, &segments);
 
     // 1:1 venue → out = 1e11, fee = 5_000_000, net = 9_999_5000000 = exactly min_out
@@ -237,7 +265,7 @@ fn test_route_expired_order_enforces_maker_floor() {
         &0, &0, &150, &soroban_sdk::vec![&t.env]);
     t.env.ledger().with_mut(|li| li.sequence_number = 200);
 
-    let segments = soroban_sdk::vec![&t.env, seg(1, amount, 0)];
+    let segments = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, 0)];
     let res = router.try_route_expired_order(&order_id, &segments);
     assert!(res.is_err());
 
@@ -262,7 +290,7 @@ fn test_route_expired_order_timer_not_reached() {
         &amount, &9_999_5000000, &10_000,
         &0, &0, &150, &soroban_sdk::vec![&t.env]);
     // Still at ledger 100 — timer hasn't fired
-    let segments = soroban_sdk::vec![&t.env, seg(1, amount, 0)];
+    let segments = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, 0)];
     assert!(router.try_route_expired_order(&order_id, &segments).is_err());
 }
 
@@ -304,7 +332,7 @@ fn test_router_fee_settable_within_cap() {
     // Fee holiday: user receives the full venue output
     client.set_fee(&0);
     let amount = 10_000_0000000i128;
-    let segments = soroban_sdk::vec![&t.env, seg(1, amount, amount)];
+    let segments = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, amount)];
     let received = client.execute_route(
         &t.user, &t.token_a, &t.token_b,
         &amount, &amount, &segments, &0,
@@ -331,7 +359,7 @@ fn test_partner_fee_split_is_additive() {
     let partner_fee = (amount * 100 + 100_000 - 1) / 100_000; // 10 bps
     let expected_net = amount - protocol_fee - partner_fee;
 
-    let segments = soroban_sdk::vec![&t.env, seg(1, amount, amount)];
+    let segments = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, amount)];
     let received = client.execute_route_partner(
         &t.user, &t.token_a, &t.token_b,
         &amount, &expected_net, &segments,
@@ -348,7 +376,7 @@ fn test_partner_fee_split_is_additive() {
     assert!(client
         .try_execute_route_partner(
             &t.user, &t.token_a, &t.token_b,
-            &amount, &1, &soroban_sdk::vec![&t.env, seg(1, amount, 0)],
+            &amount, &1, &soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, 0)],
             &partner, &1_001, &0,
         )
         .is_err());
@@ -356,7 +384,7 @@ fn test_partner_fee_split_is_additive() {
         .try_execute_route_partner(
             &t.user, &t.token_a, &t.token_b,
             &amount, &(expected_net + 1),
-            &soroban_sdk::vec![&t.env, seg(1, amount, 0)],
+            &soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, 0)],
             &partner, &100, &0,
         )
         .is_err());
@@ -382,11 +410,11 @@ fn test_execute_path_two_hops_one_invocation() {
         &t.env,
         PathHop {
             token_out: t.token_b.clone(),
-            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 10_000, min_amount_out: 0 }],
+            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 10_000, min_amount_out: 0, data: soroban_sdk::Bytes::new(&t.env) }],
         },
         PathHop {
             token_out: token_c.clone(),
-            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 10_000, min_amount_out: 0 }],
+            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 10_000, min_amount_out: 0, data: soroban_sdk::Bytes::new(&t.env) }],
         },
     ];
     // 1:1 both hops; fee (5/100k from setup) applies ONCE, on the final out
@@ -420,8 +448,8 @@ fn test_execute_path_split_hop_weights() {
             token_out: t.token_b.clone(),
             legs: soroban_sdk::vec![
                 &t.env,
-                PathLeg { venue_id: 1, weight_bps: 6_000, min_amount_out: 0 },
-                PathLeg { venue_id: 2, weight_bps: 4_000, min_amount_out: 0 },
+                PathLeg { venue_id: 1, weight_bps: 6_000, min_amount_out: 0, data: soroban_sdk::Bytes::new(&t.env) },
+                PathLeg { venue_id: 2, weight_bps: 4_000, min_amount_out: 0, data: soroban_sdk::Bytes::new(&t.env) },
             ],
         },
     ];
@@ -446,7 +474,7 @@ fn test_execute_path_atomic_revert_and_validation() {
         &t.env,
         PathHop {
             token_out: t.token_b.clone(),
-            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 10_000, min_amount_out: 0 }],
+            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 10_000, min_amount_out: 0, data: soroban_sdk::Bytes::new(&t.env) }],
         },
     ];
     // Demand full 1:1 — venue pays 95% — WHOLE path reverts
@@ -460,7 +488,7 @@ fn test_execute_path_atomic_revert_and_validation() {
         &t.env,
         PathHop {
             token_out: t.token_b.clone(),
-            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 9_999, min_amount_out: 0 }],
+            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 9_999, min_amount_out: 0, data: soroban_sdk::Bytes::new(&t.env) }],
         },
     ];
     assert!(client
@@ -472,7 +500,7 @@ fn test_execute_path_atomic_revert_and_validation() {
         &t.env,
         PathHop {
             token_out: t.token_a.clone(),
-            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 10_000, min_amount_out: 0 }],
+            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 10_000, min_amount_out: 0, data: soroban_sdk::Bytes::new(&t.env) }],
         },
     ];
     assert!(client
@@ -498,7 +526,7 @@ fn test_surplus_share_captured_above_estimate() {
     let surplus_fee = surplus * 2_500 / 10_000;
     let expected_net = amount - flat_fee - surplus_fee;
 
-    let segments = soroban_sdk::vec![&t.env, seg(1, amount, 0)];
+    let segments = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, 0)];
     let received = client.execute_route(
         &t.user, &t.token_a, &t.token_b,
         &amount, &(estimated - flat_fee), &segments, &estimated,
@@ -520,7 +548,7 @@ fn test_surplus_share_no_capture_cases() {
     let flat_fee = (amount * 5 + 100_000 - 1) / 100_000;
 
     // estimated_out == 0 disables capture entirely
-    let segments = soroban_sdk::vec![&t.env, seg(1, amount, 0)];
+    let segments = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, 0)];
     let received = client.execute_route(
         &t.user, &t.token_a, &t.token_b,
         &amount, &1, &segments, &0,
@@ -528,7 +556,7 @@ fn test_surplus_share_no_capture_cases() {
     assert_eq!(received, amount - flat_fee);
 
     // Execution exactly AT the estimate: no surplus, no extra fee
-    let segments2 = soroban_sdk::vec![&t.env, seg(1, amount, 0)];
+    let segments2 = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, 0)];
     let received2 = client.execute_route(
         &t.user, &t.token_a, &t.token_b,
         &amount, &1, &segments2, &amount,
@@ -544,7 +572,7 @@ fn test_surplus_estimate_below_min_rejected() {
 
     // A lowballed estimate under the user's own floor is refused — it
     // would reclassify honest output as "surplus".
-    let segments = soroban_sdk::vec![&t.env, seg(1, amount, 0)];
+    let segments = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, 0)];
     assert!(client
         .try_execute_route(
             &t.user, &t.token_a, &t.token_b,
@@ -569,7 +597,7 @@ fn test_surplus_share_admin_settable_and_capped() {
     let flat_fee = (amount * 5 + 100_000 - 1) / 100_000;
     let surplus_fee = (amount - estimated) * 1_000 / 10_000;
 
-    let segments = soroban_sdk::vec![&t.env, seg(1, amount, 0)];
+    let segments = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, 0)];
     let received = client.execute_route(
         &t.user, &t.token_a, &t.token_b,
         &amount, &1, &segments, &estimated,
@@ -578,7 +606,7 @@ fn test_surplus_share_admin_settable_and_capped() {
 
     // 0 = disabled even with an estimate supplied
     client.set_surplus_share(&0);
-    let segments2 = soroban_sdk::vec![&t.env, seg(1, amount, 0)];
+    let segments2 = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, 0)];
     let received2 = client.execute_route(
         &t.user, &t.token_a, &t.token_b,
         &amount, &1, &segments2, &estimated,
@@ -600,7 +628,7 @@ fn test_execute_path_surplus_share() {
         &t.env,
         PathHop {
             token_out: t.token_b.clone(),
-            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 10_000, min_amount_out: 0 }],
+            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 10_000, min_amount_out: 0, data: soroban_sdk::Bytes::new(&t.env) }],
         },
     ];
     let received = client.execute_path(
@@ -617,10 +645,79 @@ fn test_execute_path_surplus_share() {
         &t.env,
         PathHop {
             token_out: t.token_b.clone(),
-            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 10_000, min_amount_out: 0 }],
+            legs: soroban_sdk::vec![&t.env, PathLeg { venue_id: 1, weight_bps: 10_000, min_amount_out: 0, data: soroban_sdk::Bytes::new(&t.env) }],
         },
     ];
     assert!(client
         .try_execute_path(&t.user, &t.token_a, &amount, &(amount / 2), &hops2, &(amount / 2 - 1))
         .is_err());
+}
+
+// ─── Venue data (v1.3) ──────────────────────────────────
+
+#[test]
+fn test_segment_data_is_forwarded_to_swap_data() {
+    let t = setup(10_000); // 1:1 venue; swap_data pays data[0] percent
+    let client = RouterClient::new(&t.env, &t.router_id);
+    let amount = 1_000_0000000i128;
+
+    // Split one route: half through plain `swap`, half through
+    // `swap_data` carrying [50] → the data leg pays 50%.
+    let half = amount / 2;
+    let segments = soroban_sdk::vec![
+        &t.env,
+        seg(&t.env, 1, half, half),
+        RouteSegment {
+            venue_id: 1,
+            amount_in: half,
+            min_amount_out: half / 2,
+            data: soroban_sdk::Bytes::from_array(&t.env, &[50u8, 7, 7]),
+        },
+    ];
+    let gross = half + half / 2;
+    let fee = (gross * 5 + 100_000 - 1) / 100_000;
+    let received = client.execute_route(
+        &t.user, &t.token_a, &t.token_b, &amount, &1, &segments, &0,
+    );
+    assert_eq!(received, gross - fee);
+
+    // The per-leg floor still binds a data leg
+    let greedy = soroban_sdk::vec![
+        &t.env,
+        RouteSegment {
+            venue_id: 1,
+            amount_in: amount,
+            min_amount_out: amount,
+            data: soroban_sdk::Bytes::from_array(&t.env, &[50u8]),
+        },
+    ];
+    assert!(client
+        .try_execute_route(&t.user, &t.token_a, &t.token_b, &amount, &1, &greedy, &0)
+        .is_err());
+}
+
+#[test]
+fn test_path_leg_data_is_forwarded_to_swap_data() {
+    let t = setup(10_000);
+    let client = RouterClient::new(&t.env, &t.router_id);
+    let amount = 1_000_0000000i128;
+    let hops = soroban_sdk::vec![
+        &t.env,
+        PathHop {
+            token_out: t.token_b.clone(),
+            legs: soroban_sdk::vec![
+                &t.env,
+                PathLeg {
+                    venue_id: 1,
+                    weight_bps: 10_000,
+                    min_amount_out: 0,
+                    data: soroban_sdk::Bytes::from_array(&t.env, &[25u8]),
+                },
+            ],
+        },
+    ];
+    let gross = amount / 4;
+    let fee = (gross * 5 + 100_000 - 1) / 100_000;
+    let received = client.execute_path(&t.user, &t.token_a, &amount, &1, &hops, &0);
+    assert_eq!(received, gross - fee);
 }

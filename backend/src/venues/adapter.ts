@@ -38,6 +38,12 @@ export interface SwapInstruction {
   amountIn: bigint;
   /** Minimum output expected from this leg */
   minAmountOut: bigint;
+  /**
+   * Opaque venue data for this leg (Router v1.3 `RouteSegment.data` /
+   * `PathLeg.data`), forwarded verbatim to the adapter contract. Only
+   * order-book venues set it (AXIS: the maker order ids to cross).
+   */
+  data?: Buffer;
 }
 
 export interface VenueAdapter {
@@ -54,6 +60,13 @@ export interface VenueAdapter {
    * route_expired_order segments.
    */
   readonly executable: boolean;
+
+  /**
+   * True when every leg through this venue must carry `data`. Such a
+   * venue only works through the v1.3 Router — never through contracts
+   * that call adapters with the plain 5-argument `swap` (TwapBook).
+   */
+  readonly needsVenueData?: boolean;
 
   /** Whether this venue is currently available */
   isAvailable(): Promise<boolean>;

@@ -234,6 +234,14 @@
                         },
                         {
                           "key": {
+                            "symbol": "data"
+                          },
+                          "val": {
+                            "bytes": ""
+                          }
+                        },
+                        {
+                          "key": {
                             "symbol": "min_amount_out"
                           },
                           "val": {

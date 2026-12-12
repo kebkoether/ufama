@@ -233,6 +233,14 @@
                         },
                         {
                           "key": {
+                            "symbol": "data"
+                          },
+                          "val": {
+                            "bytes": ""
+                          }
+                        },
+                        {
+                          "key": {
                             "symbol": "min_amount_out"
                           },
                           "val": {
@@ -335,6 +343,14 @@
                           },
                           "val": {
                             "i128": "100000000000"
+                          }
+                        },
+                        {
+                          "key": {
+                            "symbol": "data"
+                          },
+                          "val": {
+                            "bytes": ""
                           }
                         },
                         {

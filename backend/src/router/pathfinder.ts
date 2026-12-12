@@ -42,7 +42,7 @@ const SEARCH_BUDGET_MS = parseInt(process.env.PATHFINDER_BUDGET_MS ?? '8000');
 export interface LiquidityEdge {
   a: string;
   b: string;
-  venue: 'aqua' | 'sushi' | 'curve';
+  venue: 'aqua' | 'sushi' | 'curve' | 'axis';
   pool: string;
   /** In-venue units; only compared within the same venue for pruning */
   liquidityProxy: number;
@@ -80,7 +80,9 @@ export class Pathfinder {
     private discovery: TokenDiscoveryService,
     private engine: RoutingEngine,
     private stellar: StellarClient,
-    private decimalsForSac: (sac: string) => number
+    private decimalsForSac: (sac: string) => number,
+    /** Open AXIS order-book markets (unordered pairs); empty = AXIS off */
+    private axisMarkets: () => Array<[string, string]> = () => []
   ) {}
 
   /** All liquidity edges from discovery (rebuilt per call — cheap). */
@@ -128,6 +130,13 @@ export class Pathfinder {
           });
         }
       }
+    }
+    // AXIS order-book markets: an edge per open market, so pairs that
+    // trade only there are reachable. No depth figure is known up front
+    // — rank them last within a token's neighbors (proxy 0); the hop
+    // quote decides whether the book actually fills.
+    for (const [a, b] of this.axisMarkets()) {
+      out.push({ a, b, venue: 'axis', pool: `axis:${a}:${b}`, liquidityProxy: 0 });
     }
     return out;
   }

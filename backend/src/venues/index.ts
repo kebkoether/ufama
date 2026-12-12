@@ -8,6 +8,7 @@ import { AquaAdapter, AquaPoolsProvider } from './aqua.js';
 import { SushiSwapAdapter, SushiPairsProvider } from './sushiswap.js';
 import { CurveAdapter, CurvePoolsProvider } from './curve.js';
 import { StellarDexAdapter } from './stellar-dex.js';
+import { AxisAdapter } from './axis.js';
 import { StellarClient } from '../stellar/client.js';
 import { QuoteCurveCache } from '../services/quote-curve-cache.js';
 
@@ -86,6 +87,11 @@ export function createVenueRegistry(config: {
   curvePoolsProvider?: CurvePoolsProvider;
   /** True once discovery holds at least one Curve pool (venue armed) */
   curveHasPools?: () => boolean;
+  /** AXIS order book (venue 5): ufama adapter + the AXIS contract it
+   *  trades on + the AXIS API. Unset = AXIS venue not registered. */
+  axisAdapterContractId?: string;
+  axisContractId?: string;
+  axisApiUrl?: string;
 }): VenueRegistry {
   const registry = new VenueRegistry();
 
@@ -142,6 +148,18 @@ export function createVenueRegistry(config: {
         curveCache,
         config.curveHasPools
       )
+    );
+  }
+
+  if (config.axisAdapterContractId && config.axisContractId && config.axisApiUrl) {
+    registry.register(
+      new AxisAdapter({
+        adapterContractId: config.axisAdapterContractId,
+        axisContractId: config.axisContractId,
+        apiUrl: config.axisApiUrl,
+        stellar,
+        curveCache,
+      })
     );
   }
 

@@ -39,6 +39,7 @@ const VENUE_COLORS: Record<string, string> = {
   Aqua: '#06b6d4',
   SushiSwap: '#ec4899',
   Curve: '#eab308',
+  AXIS: '#a3e635',
 };
 
 import { formatUnits } from '@/lib/units';

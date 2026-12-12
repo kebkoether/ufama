@@ -133,7 +133,7 @@ fn advance_to(env: &Env, seq: u32) {
 fn router_segs(env: &Env, amount: i128, min_out: i128) -> Vec<RouterSegment> {
     soroban_sdk::vec![
         env,
-        RouterSegment { venue_id: 1, amount_in: amount, min_amount_out: min_out }
+        RouterSegment { venue_id: 1, amount_in: amount, min_amount_out: min_out, data: soroban_sdk::Bytes::new(env) }
     ]
 }
 
@@ -467,8 +467,8 @@ fn split_route_takes_fee_on_total_and_reverts_whole_on_shortfall() {
     let fee = fee_ceil(expected_out, 5);
     let segments = soroban_sdk::vec![
         &w.env,
-        RouterSegment { venue_id: 1, amount_in: half, min_amount_out: half },
-        RouterSegment { venue_id: 2, amount_in: half, min_amount_out: half },
+        RouterSegment { venue_id: 1, amount_in: half, min_amount_out: half, data: soroban_sdk::Bytes::new(&w.env) },
+        RouterSegment { venue_id: 2, amount_in: half, min_amount_out: half, data: soroban_sdk::Bytes::new(&w.env) },
     ];
 
     let received = router.execute_route(
@@ -485,8 +485,8 @@ fn split_route_takes_fee_on_total_and_reverts_whole_on_shortfall() {
     let taker_a_before = TokenClient::new(&w.env, &w.token_a).balance(&w.taker);
     let greedy = soroban_sdk::vec![
         &w.env,
-        RouterSegment { venue_id: 1, amount_in: half, min_amount_out: half },
-        RouterSegment { venue_id: 2, amount_in: half, min_amount_out: half },
+        RouterSegment { venue_id: 1, amount_in: half, min_amount_out: half, data: soroban_sdk::Bytes::new(&w.env) },
+        RouterSegment { venue_id: 2, amount_in: half, min_amount_out: half, data: soroban_sdk::Bytes::new(&w.env) },
     ];
     assert!(router
         .try_execute_route(
