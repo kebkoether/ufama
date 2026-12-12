@@ -8,6 +8,7 @@ members = [
     "adapters/aqua",
     "adapters/sushiswap",
     "adapters/curve",
+    "adapters/axis",
     "rfq",
     "integration-tests",
 ]

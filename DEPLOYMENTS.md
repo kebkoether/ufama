@@ -227,3 +227,32 @@ the launch pool is 3-coin.
 Test assets USDC / USDT0 issued by the testnet deployer
 `GBSFQ5KPAH76PGXVG2WIJFOAEYZNUIZDYVWACGLK7JXTBVKDA4H6MGDY`.
 Note: Stellar testnet resets quarterly — these expire with it.
+
+## Router v1.3 + AXIS order book (venue 5) — NOT YET ON MAINNET
+
+Router v1.3 adds `data: Bytes` to `RouteSegment` / `PathLeg` (opaque
+venue data; a leg with data goes to the adapter's `swap_data`, a leg
+without to `swap` as before — existing adapters are reused unchanged).
+The AXIS adapter (`contracts/adapters/axis`) uses it to receive the maker
+order ids to cross: AXIS (axis.markets) is an order book with no on-chain
+matching. AXIS legs can sit in `execute_route` splits and in any hop of
+an atomic `execute_path`. TwapBook slices and keeper timer-sweeps do not
+route to AXIS (TwapBook calls adapters with the plain `swap`).
+
+Mainnet launch: `bash scripts/deploy-router-v13.sh` (mainnet-deployer),
+then the Railway block it prints — `ROUTER_CONTRACT_ID`,
+`ROUTER_VENUE_DATA=1`, `AXIS_ADAPTER_CONTRACT_ID`, `AXIS_CONTRACT_ID` —
+in ONE deploy.
+
+| | Mainnet | Testnet |
+|---|---|---|
+| AXIS contract (third-party, immutable) | `CDEXKHTLZ24O7OIKNCUMA6I4KFINHOQQAHZ3RNYUH3THVKAFDLOGAXIS` | `CCS2SLLUZL6NTDK6FJWACLR3ZBO6I6F4C5SUYKF47GHMV576NZS5AXIS` |
+| AXIS API | `https://api.axis.markets` | `https://demo-api.axis.markets` |
+| ufama AXIS adapter | — | `CCQ5HDJQHO2AD2YRX73HLSW4UHLWB2L4V4F6WBEP3LQNP5H4SEFMXMVL` |
+| Router v1.3 | — | `CDS4ZBQCE6IPSJPWS57DDVIHWOOJNUBXKWSWMTMQLEJ5CO2LSYXLNGNI` (test instance: venue 5 only, not wired to the testnet SwapBook) |
+
+Testnet verification, 2026-12-10 (deployer key, transactions built by the
+backend encoders): `execute_route` 2 XLM → 0.4298356 USDC through AXIS,
+exactly the quoted amount; atomic `execute_path` XLM → USDC → XLM with
+AXIS on both hops; Router held nothing afterwards. The adapter keeps the
+few stroops of input AXIS leaves unsold on a strict-send (admin `sweep`).

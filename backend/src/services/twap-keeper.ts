@@ -257,7 +257,7 @@ export class TwapKeeperService {
             order.tokenOut,
             ceiling,
             50,
-            { executableOnly: true }
+            { executableOnly: true, noVenueData: true }
           );
           const inMeta = this.tokenMeta(order.tokenIn);
           const outMeta = this.tokenMeta(order.tokenOut);
@@ -306,7 +306,8 @@ export class TwapKeeperService {
         order.tokenOut,
         slice,
         50,
-        { executableOnly: true }
+        // TwapBook calls adapters with the plain `swap` — no venue data
+        { executableOnly: true, noVenueData: true }
       );
     } catch {
       console.log(`[TwapKeeper] order #${id}: no executable route for slice — retry next tick`);
@@ -347,7 +348,8 @@ export class TwapKeeperService {
             venueId: i.venueId,
             amountIn: i.amountIn,
             minAmountOut: i.minAmountOut,
-          }))
+          })),
+          'twap'
         ),
       ]
     );
