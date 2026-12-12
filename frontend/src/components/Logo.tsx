@@ -15,12 +15,12 @@ export default function Logo({ size = 36 }: { size?: number }) {
     >
       <defs>
         <linearGradient id="ufamaBadge" x1="0" y1="0" x2="48" y2="48">
-          <stop offset="0%" stopColor="#6366f1" />
-          <stop offset="100%" stopColor="#8b5cf6" />
+          <stop offset="0%" stopColor="#3f83d9" />
+          <stop offset="100%" stopColor="#346fbc" />
         </linearGradient>
         <linearGradient id="ufamaArc" x1="10" y1="38" x2="44" y2="12">
           <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
-          <stop offset="100%" stopColor="#c7d2fe" stopOpacity="0.9" />
+          <stop offset="100%" stopColor="#c9d6e8" stopOpacity="0.9" />
         </linearGradient>
       </defs>
 
@@ -42,7 +42,7 @@ export default function Logo({ size = 36 }: { size?: number }) {
       {/* Orbit continuation: sweeps up and out of the bowl */}
       <path
         d="M33 22 c0 -6 3 -10 7.5 -11.5"
-        stroke="#c7d2fe"
+        stroke="#c9d6e8"
         strokeWidth="2.6"
         strokeLinecap="round"
         strokeDasharray="0.1 5"

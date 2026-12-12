@@ -23,7 +23,7 @@ interface Order {
 const STATUS_STYLES: Record<string, { color: string; bg: string; label: string }> = {
   Open: { color: '#22c55e', bg: 'rgba(34, 197, 94, 0.1)', label: 'Open' },
   PartialFill: { color: '#eab308', bg: 'rgba(234, 179, 8, 0.1)', label: 'Partial Fill' },
-  Filled: { color: '#6366f1', bg: 'rgba(99, 102, 241, 0.1)', label: 'Filled' },
+  Filled: { color: '#3f83d9', bg: 'rgba(63, 131, 217, 0.1)', label: 'Filled' },
   Cancelled: { color: '#565b68', bg: 'rgba(86, 91, 104, 0.1)', label: 'Cancelled' },
   Expired: { color: '#ef4444', bg: 'rgba(239, 68, 68, 0.1)', label: 'Expired' },
 };
@@ -171,9 +171,9 @@ export default function OrdersPage() {
               <div
                 key={t.id}
                 style={{
-                  background: '#131722',
-                  border: '1px solid #1a1f2e',
-                  borderRadius: '14px',
+                  background: '#12151b',
+                  border: '1px solid #181c24',
+                  borderRadius: '8px',
                   padding: '16px',
                   marginBottom: '10px',
                 }}
@@ -181,7 +181,7 @@ export default function OrdersPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <div style={{ fontSize: '14px', fontWeight: 600, color: '#e1e4ea' }}>
                     TWAP #{t.id}
-                    <span style={{ marginLeft: '8px', fontSize: '11px', fontWeight: 600, color: '#6366f1', background: 'rgba(99,102,241,0.1)', padding: '2px 8px', borderRadius: '6px' }}>
+                    <span style={{ marginLeft: '8px', fontSize: '11px', fontWeight: 600, color: '#3f83d9', background: 'rgba(63, 131, 217,0.1)', padding: '2px 8px', borderRadius: '6px' }}>
                       {t.status}
                     </span>
                   </div>
@@ -194,7 +194,7 @@ export default function OrdersPage() {
                       onClick={() => handleTwapCancel(t.id)}
                       disabled={twapCancelling === t.id}
                       style={{
-                        padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600,
+                        padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 600,
                         border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.08)',
                         color: '#ef4444', cursor: twapCancelling === t.id ? 'wait' : 'pointer',
                       }}
@@ -209,7 +209,7 @@ export default function OrdersPage() {
                 <div style={{ position: 'relative', height: '8px', background: '#0d1117', borderRadius: '4px', overflow: 'hidden', marginBottom: '8px' }}>
                   {/* elapsed marker */}
                   <div style={{ position: 'absolute', left: `${Math.min(100, pctElapsed)}%`, top: 0, bottom: 0, width: '2px', background: '#3a3f4c' }} />
-                  <div style={{ height: '100%', width: `${Math.min(100, pctFilled)}%`, background: behind ? 'linear-gradient(90deg,#f59e0b,#f97316)' : 'linear-gradient(90deg,#6366f1,#22c55e)', borderRadius: '4px' }} />
+                  <div style={{ height: '100%', width: `${Math.min(100, pctFilled)}%`, background: behind ? 'linear-gradient(90deg,#f59e0b,#f97316)' : 'linear-gradient(90deg,#3f83d9,#22c55e)', borderRadius: '4px' }} />
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#8a8f9c' }}>
                   <span>
@@ -233,9 +233,9 @@ export default function OrdersPage() {
       {!connected ? (
         <div
           style={{
-            background: '#131722',
-            border: '1px solid #1a1f2e',
-            borderRadius: '16px',
+            background: '#12151b',
+            border: '1px solid #181c24',
+            borderRadius: '8px',
             padding: '48px 24px',
             textAlign: 'center',
           }}
@@ -251,9 +251,9 @@ export default function OrdersPage() {
       ) : loading ? (
         <div
           style={{
-            background: '#131722',
-            border: '1px solid #1a1f2e',
-            borderRadius: '16px',
+            background: '#12151b',
+            border: '1px solid #181c24',
+            borderRadius: '8px',
             padding: '48px 24px',
             textAlign: 'center',
           }}
@@ -265,9 +265,9 @@ export default function OrdersPage() {
       ) : orders.length === 0 ? (
         <div
           style={{
-            background: '#131722',
-            border: '1px solid #1a1f2e',
-            borderRadius: '16px',
+            background: '#12151b',
+            border: '1px solid #181c24',
+            borderRadius: '8px',
             padding: '48px 24px',
             textAlign: 'center',
           }}
@@ -283,9 +283,9 @@ export default function OrdersPage() {
             href="/"
             style={{
               display: 'inline-block',
-              background: 'linear-gradient(135deg, #6366f1, #7c3aed)',
+              background: '#3f83d9',
               color: 'white',
-              borderRadius: '10px',
+              borderRadius: '6px',
               padding: '10px 24px',
               fontSize: '14px',
               fontWeight: 600,
@@ -322,9 +322,9 @@ export default function OrdersPage() {
                     <div
                       key={order.id}
                       style={{
-                        background: '#131722',
-                        border: '1px solid #1a1f2e',
-                        borderRadius: '14px',
+                        background: '#12151b',
+                        border: '1px solid #181c24',
+                        borderRadius: '8px',
                         padding: '16px 18px',
                       }}
                     >
@@ -410,7 +410,7 @@ export default function OrdersPage() {
                           style={{
                             height: '4px',
                             borderRadius: '2px',
-                            background: '#1a1f2e',
+                            background: '#181c24',
                             overflow: 'hidden',
                           }}
                         >
@@ -422,7 +422,7 @@ export default function OrdersPage() {
                               background:
                                 filled === 100
                                   ? '#22c55e'
-                                  : 'linear-gradient(90deg, #6366f1, #8b5cf6)',
+                                  : '#3f83d9',
                               transition: 'width 0.3s ease',
                             }}
                           />
@@ -445,8 +445,8 @@ export default function OrdersPage() {
                           disabled={cancelling === order.id}
                           style={{
                             background: 'transparent',
-                            border: '1px solid #252a3a',
-                            borderRadius: '8px',
+                            border: '1px solid #262b36',
+                            borderRadius: '6px',
                             padding: '6px 14px',
                             fontSize: '12px',
                             fontWeight: 600,
@@ -459,7 +459,7 @@ export default function OrdersPage() {
                             e.currentTarget.style.background = 'rgba(239, 68, 68, 0.08)';
                           }}
                           onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = '#252a3a';
+                            e.currentTarget.style.borderColor = '#262b36';
                             e.currentTarget.style.background = 'transparent';
                           }}
                         >
@@ -497,9 +497,9 @@ export default function OrdersPage() {
                     <div
                       key={order.id}
                       style={{
-                        background: '#131722',
-                        border: '1px solid #1a1f2e',
-                        borderRadius: '12px',
+                        background: '#12151b',
+                        border: '1px solid #181c24',
+                        borderRadius: '8px',
                         padding: '12px 16px',
                         display: 'flex',
                         justifyContent: 'space-between',

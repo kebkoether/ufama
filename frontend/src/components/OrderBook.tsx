@@ -138,7 +138,7 @@ export default function OrderBook({
   );
 
   return (
-    <div style={{ background: '#161b26', borderRadius: '12px', padding: '14px', border: '1px solid #252a3a' }}>
+    <div style={{ background: '#151921', borderRadius: '8px', padding: '14px', border: '1px solid #262b36' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
         <div style={{ fontSize: '12px', fontWeight: 700, color: '#8a8f9c', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
           Order Book · {baseSymbol}/{quoteSymbol}
@@ -159,7 +159,7 @@ export default function OrderBook({
           <div style={{ display: 'flex', flexDirection: 'column-reverse' }}>
             {asks.levels.slice(0, 6).map((l) => row(l, '#dc2626', maxSize))}
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 8px', margin: '2px 0', borderTop: '1px solid #252a3a', borderBottom: '1px solid #252a3a', fontSize: '11px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 8px', margin: '2px 0', borderTop: '1px solid #262b36', borderBottom: '1px solid #262b36', fontSize: '11px' }}>
             <span style={{ color: '#8a8f9c' }}>
               {bestBid && bestAsk
                 ? `spread ${(((bestAsk - bestBid) / bestAsk) * 10000).toFixed(1)} bps`
