@@ -49,7 +49,7 @@ export function navLabel(vs: number | null): string {
 }
 
 function navColor(vs: number | null): string {
-  if (vs === null) return '#8a8f9c';
+  if (vs === null) return '#9aa3b2';
   if (vs <= 0) return '#22c55e';
   if (vs <= 10) return '#a3e635';
   if (vs <= 50) return '#eab308';
@@ -83,10 +83,10 @@ function ageLabel(sec: number | null): string {
 }
 
 const card: React.CSSProperties = {
-  background: '#151921',
-  borderRadius: '8px',
+  background: '#161b26',
+  borderRadius: '12px',
   padding: '12px 14px',
-  border: '1px solid #262b36',
+  border: '1px solid #252a3a',
 };
 
 export default function RfqPanel(p: Props) {
@@ -98,9 +98,9 @@ export default function RfqPanel(p: Props) {
     const pre = p.preview;
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <div style={{ ...card, background: 'rgba(63, 131, 217, 0.06)', border: '1px solid rgba(63, 131, 217, 0.15)' }}>
-          <div style={{ fontSize: '12px', fontWeight: 700, color: '#3f83d9', marginBottom: '4px' }}>REQUEST FOR QUOTE</div>
-          <div style={{ fontSize: '13px', color: '#8a8f9c', lineHeight: 1.5 }}>
+        <div style={{ ...card, background: 'rgba(99, 102, 241, 0.06)', border: '1px solid rgba(99, 102, 241, 0.15)' }}>
+          <div style={{ fontSize: '12px', fontWeight: 700, color: '#6366f1', marginBottom: '4px' }}>REQUEST FOR QUOTE</div>
+          <div style={{ fontSize: '13px', color: '#9aa3b2', lineHeight: 1.5 }}>
             Makers answer within seconds with firm prices pinned to NAV. Accept one and both legs
             settle in a single transaction — <strong style={{ color: '#e1e4ea' }}>no escrow</strong>,{' '}
             <strong style={{ color: '#22c55e' }}>0.5 bps</strong> fee. Nobody answers? Post a
@@ -114,17 +114,17 @@ export default function RfqPanel(p: Props) {
         {(pre || p.previewLoading) && (
           <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center' }}>
             {p.previewLoading && !pre ? (
-              <span style={{ fontSize: '12px', color: '#8a8f9c' }}>Pricing against NAV…</span>
+              <span style={{ fontSize: '12px', color: '#9aa3b2' }}>Pricing against NAV…</span>
             ) : pre ? (
               <>
-                <div style={{ fontSize: '12px', color: '#8a8f9c' }}>
-                  <span style={{ color: '#565b68' }}>NAV </span>
+                <div style={{ fontSize: '12px', color: '#9aa3b2' }}>
+                  <span style={{ color: '#8a92a3' }}>NAV </span>
                   {pre.navPrice !== null && pre.navAmountOut ? (
                     <>
                       <strong style={{ color: '#e1e4ea' }}>
                         {fmtOut(pre.navAmountOut)} {p.tokenOut}
                       </strong>
-                      <span style={{ color: '#565b68' }}>
+                      <span style={{ color: '#8a92a3' }}>
                         {' '}· 1 {p.tokenIn} = {pre.navPrice.toLocaleString('en-US', { maximumSignificantDigits: 6 })} {p.tokenOut}
                         {' '}· {pre.navSource === 'swapbook' ? 'on-chain feed' : pre.navSource}
                         {pre.navAgeSec !== null ? ` · ${ageLabel(pre.navAgeSec)}` : ''}
@@ -135,28 +135,28 @@ export default function RfqPanel(p: Props) {
                   )}
                 </div>
                 {pre.issuerNavAmountOut && (
-                  <div style={{ fontSize: '12px', color: '#8a8f9c', flexBasis: '100%' }}>
-                    <span style={{ color: '#565b68' }}>Issuer NAV </span>
+                  <div style={{ fontSize: '12px', color: '#9aa3b2', flexBasis: '100%' }}>
+                    <span style={{ color: '#8a92a3' }}>Issuer NAV </span>
                     <strong style={{ color: '#e1e4ea' }}>{fmtOut(pre.issuerNavAmountOut)} {p.tokenOut}</strong>
-                    <span style={{ color: '#565b68' }}> · {pre.issuerNavSource}</span>
+                    <span style={{ color: '#8a92a3' }}> · {pre.issuerNavSource}</span>
                   </div>
                 )}
                 {pre.ammAmountOut && (
-                  <div style={{ fontSize: '12px', color: '#8a8f9c', flexBasis: '100%' }}>
-                    <span style={{ color: '#565b68' }}>DEX route </span>
+                  <div style={{ fontSize: '12px', color: '#9aa3b2', flexBasis: '100%' }}>
+                    <span style={{ color: '#8a92a3' }}>DEX route </span>
                     <strong style={{ color: '#e1e4ea' }}>{fmtOut(pre.ammAmountOut)} {p.tokenOut}</strong>
                     <span style={{ color: navColor(pre.ammVsNavBps), fontWeight: 600 }}> {navLabel(pre.ammVsNavBps)}</span>
-                    <span style={{ color: '#565b68' }}> · {pre.ammVenues.join(' + ')}</span>
+                    <span style={{ color: '#8a92a3' }}> · {pre.ammVenues.join(' + ')}</span>
                   </div>
                 )}
                 {pre.bookFills > 0 && pre.bookAmountOut && (
-                  <div style={{ fontSize: '12px', color: '#8a8f9c', flexBasis: '100%' }}>
-                    <span style={{ color: '#565b68' }}>Standing orders </span>
+                  <div style={{ fontSize: '12px', color: '#9aa3b2', flexBasis: '100%' }}>
+                    <span style={{ color: '#8a92a3' }}>Standing orders </span>
                     <strong style={{ color: '#e1e4ea' }}>{fmtOut(pre.bookAmountOut)} {p.tokenOut}</strong>
                     <span style={{ color: navColor(pre.bookVsNavBps), fontWeight: 600 }}> {navLabel(pre.bookVsNavBps)}</span>
                   </div>
                 )}
-                {pre.oracleOnChain && <Chip text="NAV band enforced on-chain" color="#3f83d9" />}
+                {pre.oracleOnChain && <Chip text="NAV band enforced on-chain" color="#6366f1" />}
               </>
             ) : null}
           </div>
@@ -179,14 +179,14 @@ export default function RfqPanel(p: Props) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
       {/* Reference strip */}
       <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center' }}>
-        <div style={{ fontSize: '12px', color: '#8a8f9c' }}>
-          <span style={{ color: '#565b68' }}>NAV </span>
+        <div style={{ fontSize: '12px', color: '#9aa3b2' }}>
+          <span style={{ color: '#8a92a3' }}>NAV </span>
           {ref.navPrice !== null ? (
             <>
               <strong style={{ color: '#e1e4ea' }}>
                 1 {p.tokenIn} = {ref.navPrice.toLocaleString('en-US', { maximumSignificantDigits: 6 })} {p.tokenOut}
               </strong>
-              <span style={{ color: '#565b68' }}>
+              <span style={{ color: '#8a92a3' }}>
                 {' '}· {ref.navSource === 'swapbook' ? 'on-chain feed' : ref.navSource}
                 {ref.navAgeSec !== null ? ` · ${ageLabel(ref.navAgeSec)}` : ''}
               </span>
@@ -196,15 +196,15 @@ export default function RfqPanel(p: Props) {
           )}
         </div>
         {ref.oracleOnChain && (
-          <Chip text="NAV band enforced on-chain" color="#3f83d9" />
+          <Chip text="NAV band enforced on-chain" color="#6366f1" />
         )}
         {ref.issuerNavAmountOut && (
-          <div style={{ fontSize: '12px', color: '#8a8f9c', flexBasis: '100%' }}>
-            <span style={{ color: '#565b68' }}>Issuer NAV </span>
+          <div style={{ fontSize: '12px', color: '#9aa3b2', flexBasis: '100%' }}>
+            <span style={{ color: '#8a92a3' }}>Issuer NAV </span>
             <strong style={{ color: '#e1e4ea' }}>
               {fmtOut(ref.issuerNavAmountOut)} {p.tokenOut}
             </strong>
-            <span style={{ color: '#565b68' }}>
+            <span style={{ color: '#8a92a3' }}>
               {' '}· {ref.issuerNavSource}
               {ref.issuerNavAgeSec !== null ? ` · ${ageLabel(ref.issuerNavAgeSec)}` : ''}
               {ref.issuerVsOracleBps !== null
@@ -213,7 +213,7 @@ export default function RfqPanel(p: Props) {
             </span>
           </div>
         )}
-        <div style={{ marginLeft: 'auto', fontSize: '12px', color: collecting ? '#3f83d9' : '#565b68', fontWeight: 600 }}>
+        <div style={{ marginLeft: 'auto', fontSize: '12px', color: collecting ? '#6366f1' : '#8a92a3', fontWeight: 600 }}>
           {collecting
             ? `Collecting quotes · ${p.secondsLeft}s`
             : phase === 'accepting'
@@ -237,8 +237,8 @@ export default function RfqPanel(p: Props) {
             key={q.id}
             style={{
               ...card,
-              border: isBest ? '1px solid #22c55e' : '1px solid #262b36',
-              background: isBest ? 'rgba(34,197,94,0.06)' : '#151921',
+              border: isBest ? '1px solid #22c55e' : '1px solid #252a3a',
+              background: isBest ? 'rgba(34,197,94,0.06)' : '#161b26',
               display: 'flex',
               alignItems: 'center',
               gap: '12px',
@@ -247,16 +247,16 @@ export default function RfqPanel(p: Props) {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '13px', fontWeight: 600, color: '#e1e4ea' }}>{q.makerLabel}</span>
-                <Chip text="firm" color="#3f83d9" />
+                <Chip text="firm" color="#6366f1" />
                 {isBest && <Chip text="best" color="#22c55e" />}
-                {q.maxNavDevBps > 0 && <Chip text={`±${q.maxNavDevBps} bps band`} color="#8a8f9c" />}
+                {q.maxNavDevBps > 0 && <Chip text={`±${q.maxNavDevBps} bps band`} color="#9aa3b2" />}
               </div>
               <div style={{ marginTop: '4px', fontSize: '15px', fontWeight: 700, color: '#e1e4ea' }}>
                 {fmtOut(q.amountOut)} {p.tokenOut}
               </div>
               <div style={{ marginTop: '2px', fontSize: '12px', display: 'flex', gap: '10px', alignItems: 'center' }}>
                 <span style={{ color: navColor(q.vsNavBps), fontWeight: 600 }}>{navLabel(q.vsNavBps)}</span>
-                <span style={{ color: '#565b68' }}>
+                <span style={{ color: '#8a92a3' }}>
                   {q.maker.slice(0, 4)}…{q.maker.slice(-4)} · expires in {secs}s
                 </span>
               </div>
@@ -266,10 +266,10 @@ export default function RfqPanel(p: Props) {
               disabled={p.busy}
               style={{
                 padding: '10px 14px',
-                borderRadius: '6px',
+                borderRadius: '10px',
                 border: 'none',
-                background: p.busy ? '#181c24' : '#16a34a',
-                color: p.busy ? '#565b68' : 'white',
+                background: p.busy ? '#1a1f2e' : 'linear-gradient(135deg, #16a34a, #15803d)',
+                color: p.busy ? '#8a92a3' : 'white',
                 fontSize: '13px',
                 fontWeight: 600,
                 cursor: p.busy ? 'not-allowed' : 'pointer',
@@ -287,7 +287,7 @@ export default function RfqPanel(p: Props) {
         <div
           style={{
             ...card,
-            border: bookBeatsBest ? '1px solid #22c55e' : '1px solid #262b36',
+            border: bookBeatsBest ? '1px solid #22c55e' : '1px solid #252a3a',
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
@@ -296,7 +296,7 @@ export default function RfqPanel(p: Props) {
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '13px', fontWeight: 600, color: '#e1e4ea' }}>Standing orders</span>
-              <Chip text={`${ref.bookFills} order${ref.bookFills === 1 ? '' : 's'}`} color="#8a8f9c" />
+              <Chip text={`${ref.bookFills} order${ref.bookFills === 1 ? '' : 's'}`} color="#9aa3b2" />
               {bookBeatsBest && <Chip text="best" color="#22c55e" />}
             </div>
             <div style={{ marginTop: '4px', fontSize: '15px', fontWeight: 700, color: '#e1e4ea' }}>
@@ -317,8 +317,8 @@ export default function RfqPanel(p: Props) {
               disabled={p.busy}
               style={{
                 padding: '10px 14px',
-                borderRadius: '6px',
-                border: '1px solid #3f83d9',
+                borderRadius: '10px',
+                border: '1px solid #6366f1',
                 background: 'transparent',
                 color: '#e1e4ea',
                 fontSize: '13px',
@@ -338,7 +338,7 @@ export default function RfqPanel(p: Props) {
         <div
           style={{
             ...card,
-            border: ammBeatsBest ? '1px solid #22c55e' : '1px solid #262b36',
+            border: ammBeatsBest ? '1px solid #22c55e' : '1px solid #252a3a',
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
@@ -347,14 +347,14 @@ export default function RfqPanel(p: Props) {
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '13px', fontWeight: 600, color: '#e1e4ea' }}>DEX route</span>
-              <Chip text={ref.ammVenues.join(' + ') || 'AMM'} color="#8a8f9c" />
+              <Chip text={ref.ammVenues.join(' + ') || 'AMM'} color="#9aa3b2" />
               {ammBeatsBest && <Chip text="best" color="#22c55e" />}
             </div>
             <div style={{ marginTop: '4px', fontSize: '15px', fontWeight: 700, color: '#e1e4ea' }}>
               {fmtOut(ref.ammAmountOut!)} {p.tokenOut}
             </div>
             <div style={{ marginTop: '2px', fontSize: '12px', color: navColor(ref.ammVsNavBps), fontWeight: 600 }}>
-              {navLabel(ref.ammVsNavBps)} <span style={{ color: '#565b68', fontWeight: 400 }}>· venue fees included</span>
+              {navLabel(ref.ammVsNavBps)} <span style={{ color: '#8a92a3', fontWeight: 400 }}>· venue fees included</span>
             </div>
           </div>
           <button
@@ -362,8 +362,8 @@ export default function RfqPanel(p: Props) {
             disabled={p.busy}
             style={{
               padding: '10px 14px',
-              borderRadius: '6px',
-              border: '1px solid #2b313d',
+              borderRadius: '10px',
+              border: '1px solid #2a3040',
               background: 'transparent',
               color: '#e1e4ea',
               fontSize: '13px',
@@ -379,13 +379,13 @@ export default function RfqPanel(p: Props) {
 
       {/* Waiting / nobody answered */}
       {quotes.length === 0 && collecting && (
-        <div style={{ ...card, display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#8a8f9c' }}>
+        <div style={{ ...card, display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#9aa3b2' }}>
           <span
             style={{
               width: '10px',
               height: '10px',
               borderRadius: '50%',
-              border: '2px solid #3f83d9',
+              border: '2px solid #6366f1',
               borderTopColor: 'transparent',
               display: 'inline-block',
               animation: 'ufamaSpin 0.7s linear infinite',
@@ -396,7 +396,7 @@ export default function RfqPanel(p: Props) {
         </div>
       )}
       {quotes.length === 0 && !collecting && phase !== 'accepting' && phase !== 'done' && (
-        <div style={{ ...card, fontSize: '13px', color: '#8a8f9c', lineHeight: 1.5 }}>
+        <div style={{ ...card, fontSize: '13px', color: '#9aa3b2', lineHeight: 1.5 }}>
           <div style={{ color: '#e1e4ea', fontWeight: 600, marginBottom: '4px' }}>No maker answered in time.</div>
           {p.standingAllowed ? (
             <>
@@ -412,7 +412,7 @@ export default function RfqPanel(p: Props) {
               <button
                 onClick={p.onPostStanding}
                 disabled={p.busy}
-                style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #3f83d9', background: 'rgba(63, 131, 217,0.1)', color: '#e1e4ea', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #6366f1', background: 'rgba(99,102,241,0.1)', color: '#e1e4ea', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
               >
                 Post standing order{ref.oracleOnChain ? ' at NAV' : ''}
               </button>
@@ -420,14 +420,14 @@ export default function RfqPanel(p: Props) {
             {ammOut !== null && (
               <button
                 onClick={p.onUseAmm}
-                style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #2b313d', background: 'transparent', color: '#e1e4ea', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #2a3040', background: 'transparent', color: '#e1e4ea', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
               >
                 Take the DEX route
               </button>
             )}
             <button
               onClick={p.onCancel}
-              style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #2b313d', background: 'transparent', color: '#8a8f9c', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+              style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #2a3040', background: 'transparent', color: '#9aa3b2', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
             >
               Start over
             </button>

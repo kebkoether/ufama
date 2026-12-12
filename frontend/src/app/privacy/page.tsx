@@ -81,21 +81,21 @@ const SECTIONS: { title: string; paras: string[]; list?: string[] }[] = [
 
 const wrap: React.CSSProperties = { maxWidth: '860px', margin: '0 auto', padding: '32px 24px 64px' };
 const section: React.CSSProperties = {
-  background: '#12151b',
-  border: '1px solid #262b36',
-  borderRadius: '8px',
+  background: '#131722',
+  border: '1px solid #252a3a',
+  borderRadius: '14px',
   padding: '22px',
   marginBottom: '16px',
 };
 const h2: React.CSSProperties = { fontSize: '16px', fontWeight: 700, color: '#e1e4ea', marginBottom: '10px' };
-const p: React.CSSProperties = { fontSize: '14px', color: '#8a8f9c', lineHeight: 1.65, marginBottom: '10px' };
+const p: React.CSSProperties = { fontSize: '14px', color: '#9aa3b2', lineHeight: 1.65, marginBottom: '10px' };
 
 export default function PrivacyPage() {
   return (
     <div style={wrap}>
       <h1 style={{ fontSize: '26px', fontWeight: 700, color: '#e1e4ea', marginBottom: '6px' }}>Privacy Notice</h1>
       <p style={{ ...p, marginBottom: '24px' }}>
-        Revision {TERMS_VERSION}. Part of our <a href="/terms" style={{ color: '#6aa3ea' }}>Terms of Use</a>.
+        Revision {TERMS_VERSION}. Part of our <a href="/terms" style={{ color: '#818cf8' }}>Terms of Use</a>.
       </p>
       {SECTIONS.map((s) => (
         <div key={s.title} style={section}>

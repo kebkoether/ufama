@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useWallet } from '@/context/WalletContext';
 import Logo from '@/components/Logo';
 
@@ -11,6 +12,7 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -34,7 +36,7 @@ export default function Header() {
       style={{
         position: 'relative',
         zIndex: 10,
-        borderBottom: '1px solid #181c24',
+        borderBottom: '1px solid #1a1f2e',
         backdropFilter: 'blur(12px)',
         background: 'rgba(11, 14, 17, 0.8)',
       }}
@@ -51,7 +53,7 @@ export default function Header() {
         }}
       >
         {/* Logo */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: '180px' }}>
           <Logo size={36} />
           <span
             style={{
@@ -79,35 +81,44 @@ export default function Header() {
         </div>
 
         {/* Nav Links */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '32px' }}>
-          <a
-            href="/"
-            style={{ fontSize: '14px', fontWeight: 500, color: '#e1e4ea', textDecoration: 'none' }}
-          >
-            Swap
-          </a>
-          <a
-            href="/orders"
-            style={{ fontSize: '14px', fontWeight: 500, color: '#8a8f9c', textDecoration: 'none' }}
-          >
-            Orders
-          </a>
-          <a
-            href="/docs"
-            style={{ fontSize: '14px', fontWeight: 500, color: '#8a8f9c', textDecoration: 'none' }}
-          >
-            Docs
-          </a>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          {[
+            { href: '/', label: 'Trade' },
+            { href: '/orders', label: 'Orders' },
+            { href: '/docs', label: 'Developers' },
+          ].map((l) => {
+            const active = l.href === '/' ? pathname === '/' : pathname?.startsWith(l.href);
+            return (
+              <a
+                key={l.href}
+                href={l.href}
+                aria-current={active ? 'page' : undefined}
+                style={{
+                  fontSize: '14px',
+                  fontWeight: 500,
+                  color: active ? '#a5b4fc' : '#9aa3b2',
+                  background: active ? 'rgba(99, 102, 241, 0.14)' : 'transparent',
+                  padding: '9px 14px',
+                  borderRadius: '10px',
+                  textDecoration: 'none',
+                }}
+              >
+                {l.label}
+              </a>
+            );
+          })}
+        </div>
 
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', minWidth: '180px' }}>
           {connected && address ? (
             <div ref={menuRef} style={{ position: 'relative' }}>
               <button
                 onClick={() => setMenuOpen((v) => !v)}
                 style={{
-                  background: '#181c24',
+                  background: '#1a1f2e',
                   color: '#e1e4ea',
-                  border: menuOpen ? '1px solid #3f83d9' : '1px solid #262b36',
-                  borderRadius: '6px',
+                  border: menuOpen ? '1px solid #6366f1' : '1px solid #252a3a',
+                  borderRadius: '10px',
                   padding: '10px 16px',
                   fontSize: '14px',
                   fontWeight: 500,
@@ -128,9 +139,9 @@ export default function Header() {
                     position: 'absolute',
                     top: 'calc(100% + 6px)',
                     right: 0,
-                    background: '#12151b',
-                    border: '1px solid #262b36',
-                    borderRadius: '8px',
+                    background: '#131722',
+                    border: '1px solid #252a3a',
+                    borderRadius: '12px',
                     padding: '6px',
                     minWidth: '200px',
                     boxShadow: '0 16px 48px rgba(0,0,0,0.5)',
@@ -140,7 +151,7 @@ export default function Header() {
                     style={{
                       padding: '8px 10px',
                       fontSize: '11px',
-                      color: '#565b68',
+                      color: '#8a92a3',
                       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                       wordBreak: 'break-all',
                     }}
@@ -179,10 +190,11 @@ export default function Header() {
               onClick={connect}
               disabled={loading}
               style={{
-                background: '#3f83d9',
+                background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+                boxShadow: '0 6px 20px rgba(99, 102, 241, 0.35)',
                 color: 'white',
                 border: 'none',
-                borderRadius: '6px',
+                borderRadius: '10px',
                 padding: '10px 20px',
                 fontSize: '14px',
                 fontWeight: 600,
@@ -207,7 +219,7 @@ const menuItemStyle: React.CSSProperties = {
   padding: '9px 10px',
   background: 'transparent',
   border: 'none',
-  borderRadius: '6px',
+  borderRadius: '8px',
   color: '#e1e4ea',
   fontSize: '13px',
   cursor: 'pointer',
