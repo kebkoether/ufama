@@ -96,7 +96,74 @@ function formatBalance(raw: string): string {
 
 // ─── Token Icon ─────────────────────────────────────────
 
-function TokenIcon({ symbol, color, size = 28 }: { symbol: string; color: string; size?: number }) {
+/**
+ * Issuer-published logos (SEP-1 stellar.toml `image`), bundled under
+ * /public/tokens. Keyed by symbol AND issuer (or contract for tokens with
+ * no classic issuer), so a look-alike token that merely reuses a symbol
+ * never gets the real logo — it falls back to the letter badge.
+ * `light`: dark single-colour marks that need a light disc behind them.
+ */
+const TOKEN_LOGOS: Record<string, { src: string; light?: boolean }> = {
+  'XLM:CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA': { src: '/tokens/xlm.svg', light: true },
+  'USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN': { src: '/tokens/usdc.svg' },
+  'EURC:GDHU6WRG4IEQXM5NZ4BMPKOXHW76MZM4Y2IEMFDVXBSDP6SJY4ITNPP2': { src: '/tokens/eurc.png' },
+  'PYUSD:GDQE7IXJ4HUHV6RQHIUPRJSEZE4DRS5WY577O2FY6YQ5LVWZ7JZTU2V5': { src: '/tokens/pyusd.png' },
+  'USDY:GAJMPX5NBOG6TQFPQGRABJEEB2YE7RFRLUKJDZAZGAD5GFX4J7TADAZ6': { src: '/tokens/usdy.png' },
+  'USDT0:GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q': { src: '/tokens/usdt0.png' },
+  'SolvBTC:CBIJBDNZNF4X35BJ4FFZWCDBSCKOP5NB4PLG4SNENRMLAPYG4P5FM6VN': { src: '/tokens/solvbtc.png' },
+  'AQUA:GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA': { src: '/tokens/aqua.png' },
+  'USTRY:GCRYUGD5NVARGXT56XEZI5CIFCQETYHAPQQTHO2O3IQZTHDH4LATMYWC': { src: '/tokens/ustry.png' },
+  'CETES:GCRYUGD5NVARGXT56XEZI5CIFCQETYHAPQQTHO2O3IQZTHDH4LATMYWC': { src: '/tokens/cetes.png' },
+  'TESOURO:GCRYUGD5NVARGXT56XEZI5CIFCQETYHAPQQTHO2O3IQZTHDH4LATMYWC': { src: '/tokens/tesouro.png' },
+  'XRF:GCHI6I3X62ND5XUMWINNNKXS2HPYZWKFQBZZYBSMHJ4MIP2XJXSZTXRF': { src: '/tokens/xrf.svg', light: true },
+  'AFR:GBX6YI45VU7WNAAKA3RBFDR3I3UKNFHTJPQ5F6KOOKSGYIAM4TRQN54W': { src: '/tokens/afr.png', light: true },
+};
+
+/** Logos for the built-in fallback list, which carries no issuer. */
+const FALLBACK_LOGOS: Record<string, { src: string; light?: boolean }> = Object.fromEntries(
+  Object.entries(TOKEN_LOGOS).map(([k, v]) => [k.split(':')[0], v])
+);
+
+function logoFor(token: { symbol: string; issuer?: string; sacAddress?: string }) {
+  if (token.issuer) return TOKEN_LOGOS[`${token.symbol}:${token.issuer}`];
+  if (token.sacAddress) return TOKEN_LOGOS[`${token.symbol}:${token.sacAddress}`];
+  return FALLBACK_LOGOS[token.symbol];
+}
+
+function TokenIcon({
+  token,
+  size = 28,
+}: {
+  token: { symbol: string; color: string; issuer?: string; sacAddress?: string };
+  size?: number;
+}) {
+  const { symbol, color } = token;
+  const logo = logoFor(token);
+  const [failed, setFailed] = useState(false);
+  if (logo && !failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={logo.src}
+        alt=""
+        width={size}
+        height={size}
+        onError={() => setFailed(true)}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: '50%',
+          flexShrink: 0,
+          objectFit: 'cover',
+          display: 'block',
+          boxShadow: '0 0 0 1px rgba(255, 255, 255, 0.08)',
+          ...(logo.light
+            ? { background: '#ffffff', padding: Math.round(size * 0.16), objectFit: 'contain' as const }
+            : {}),
+        }}
+      />
+    );
+  }
   return (
     <div
       style={{
@@ -114,7 +181,7 @@ function TokenIcon({ symbol, color, size = 28 }: { symbol: string; color: string
         boxShadow: `0 2px 8px ${color}33`,
       }}
     >
-      {symbol === 'USDC' ? '$' : symbol === 'PYUSD' ? 'P' : symbol === 'USDY' ? 'Y' : symbol.charAt(0)}
+      {symbol.charAt(0)}
     </div>
   );
 }
@@ -232,7 +299,7 @@ function TokenDropdown({
           whiteSpace: 'nowrap',
         }}
       >
-        <TokenIcon symbol={selectedToken.symbol} color={selectedToken.color} size={26} />
+        <TokenIcon token={selectedToken} size={26} />
         {selectedToken.symbol}
         <svg width="10" height="10" viewBox="0 0 10 10" style={{ marginLeft: '2px', opacity: 0.5, transform: open ? 'rotate(180deg)' : '', transition: 'transform 0.15s' }}>
           <path d="M2 4l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -309,7 +376,7 @@ function TokenDropdown({
                 onMouseEnter={(e) => { if (!isComingSoon) e.currentTarget.style.background = 'rgba(99,102,241,0.08)'; }}
                 onMouseLeave={(e) => { if (!isComingSoon) e.currentTarget.style.background = token.symbol === selected ? 'rgba(99,102,241,0.1)' : 'transparent'; }}
               >
-                <TokenIcon symbol={token.symbol} color={token.color} size={32} />
+                <TokenIcon token={token} size={32} />
                 <div style={{ textAlign: 'left', flex: 1 }}>
                   <div style={{ fontWeight: 600, fontSize: '14px' }}>
                     {token.symbol}
