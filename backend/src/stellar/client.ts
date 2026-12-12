@@ -179,8 +179,25 @@ export class StellarClient {
 
   /** Latest ledger sequence — needed to compute expiry / timer offsets. */
   async getLatestLedger(): Promise<number> {
-    const response = await this.rpc('getLatestLedger', (s) => s.getLatestLedger());
+    const response = await this.rpc('getLatestLedger', (s) => StellarClient.rawLatestLedger(s));
     return response.sequence;
+  }
+
+  /**
+   * getLatestLedger WITHOUT decoding the ledger header. The SDK's parsed
+   * variant decodes headerXdr, and SDK 17.2.1 cannot decode protocol-30
+   * headers ("LedgerHeader.scpValue.ext.v: unknown enum value 3") — which
+   * failed every caller (order expiries, RFQ, TWAP keeper) and made the
+   * health probe mark a healthy primary as down. Only the sequence is
+   * ever needed here, so read the raw response.
+   */
+  private static async rawLatestLedger(s: rpc.Server): Promise<{ sequence: number }> {
+    const raw = await (s as any)._getLatestLedger();
+    const sequence = Number(raw?.sequence);
+    if (!Number.isInteger(sequence) || sequence <= 0) {
+      throw new Error('getLatestLedger returned no sequence');
+    }
+    return { sequence };
   }
 
   /**
@@ -204,7 +221,7 @@ export class StellarClient {
     let error: string | undefined;
     try {
       const r = await withTimeout(
-        primary.server.getLatestLedger(),
+        StellarClient.rawLatestLedger(primary.server),
         RPC_PROBE_TIMEOUT_MS,
         'probe'
       );
