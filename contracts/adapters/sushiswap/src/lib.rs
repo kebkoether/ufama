@@ -92,6 +92,11 @@ pub enum SushiAdapterError {
 
 // ─── Contract ───────────────────────────────────────────
 
+// Storage TTL management (ledgers): extend when below threshold, up to
+// target (~30 days at 5s/ledger).
+const TTL_THRESHOLD: u32 = 100_000;
+const TTL_EXTEND_TO: u32 = 518_400;
+
 #[contract]
 pub struct SushiSwapAdapter;
 
@@ -182,6 +187,11 @@ impl SushiSwapAdapter {
         amount_in: i128,
         min_amount_out: i128,
     ) -> Result<i128, SushiAdapterError> {
+        // Keep the instance (admin, venue addresses) alive: adapters hold no
+        // funds at rest, but an archived instance stops every route.
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
         if amount_in <= 0 || min_amount_out < 0 {
             return Err(SushiAdapterError::InvalidAmount);
         }
@@ -342,11 +352,11 @@ impl SushiSwapAdapter {
         token_in: &Address,
         token_out: &Address,
     ) -> Result<PairInfo, SushiAdapterError> {
-        if let Some(info) = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Pair(token_in.clone(), token_out.clone()))
-        {
+        let pin_key = DataKey::Pair(token_in.clone(), token_out.clone());
+        if let Some(info) = env.storage().persistent().get::<DataKey, PairInfo>(&pin_key) {
+            env.storage()
+                .persistent()
+                .extend_ttl(&pin_key, TTL_THRESHOLD, TTL_EXTEND_TO);
             return Ok(info);
         }
         let factory: Address = env

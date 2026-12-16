@@ -15,9 +15,24 @@
 //! Proceeds stream to the maker slice-by-slice, net of the protocol fee.
 //! The fee is admin-settable but HARD-CAPPED on-chain at 10 bps
 //! (MAX_FEE_PER_100K) — makers can verify the ceiling and the admin can
-//! only ever lower the rate within it. A misbehaving keeper can only make
-//! execution slower — never worse-priced. Unfilled remainder refunds on
+//! only ever lower the rate within it. Unfilled remainder refunds on
 //! cancel (maker) or expiry (anyone).
+//!
+//! What a keeper can and cannot do. execute_slice is permissionless and
+//! callable from another contract, so a caller can move a venue's price,
+//! execute a slice, and move it back in one invocation. The contract
+//! bounds that in two ways: no slice ever settles below the maker's
+//! limit, and wherever SwapBook has a fresh oracle price for the pair a
+//! slice must ALSO clear oracle fair value minus a band (the order's
+//! max_slippage_bps, or DEFAULT_ORACLE_BAND_BPS). On a pair with no
+//! oracle price the maker's limit is the only bound: a hostile caller
+//! can execute a slice at exactly the limit even when the market is
+//! better. Makers on such pairs should set the limit close to market.
+//!
+//! Output is measured as this contract's own balance change, never the
+//! number an adapter returns — escrow for every order sits in one
+//! balance per token, so a reported-but-undelivered amount would
+//! otherwise be paid out of other makers' funds.
 
 use soroban_sdk::{
     contract, contractimpl, contracttype, contracterror, panic_with_error,
@@ -41,10 +56,25 @@ const MIN_DURATION_LEDGERS: u32 = 60;      // ~5 min
 const MAX_SLIPPAGE_BPS: u32 = 1000;        // 10% (oracle mode)
 const MAX_PACE_TOLERANCE_BPS: u32 = 5000;  // 50% of total as catch-up headroom
 const MAX_ACTIVE_ORDERS: u32 = 500;
+/// Longest schedule (~90 days at 5s/ledger) — same bound as SwapBook's
+/// MAX_EXPIRY_LEDGERS. Without it an order could hold a slot of the
+/// bounded active index forever.
+const MAX_DURATION_LEDGERS: u32 = 1_555_200;
+/// Cap on ACTIVE orders one maker may hold. The active index is bounded
+/// (MAX_ACTIVE_ORDERS) and shared, so without a per-maker cap one wallet
+/// could fill it with dust and lock everyone else out.
+const MAX_ACTIVE_PER_MAKER: u32 = 10;
+/// Oracle band (bps below oracle fair value) applied to fixed-limit
+/// orders whenever SwapBook holds a fresh price for the pair and the
+/// order did not set its own max_slippage_bps.
+const DEFAULT_ORACLE_BAND_BPS: u32 = 100;
 
 /// Storage TTL management (ledgers).
 const TTL_THRESHOLD: u32 = 100_000;
 const TTL_EXTEND_TO: u32 = 518_400; // ~30 days
+/// Upper bound on any single TTL extension (~180 days); order entries
+/// are extended to cover their own end_ledger (≤ MAX_DURATION_LEDGERS).
+const MAX_TTL_EXTEND_TO: u32 = 3_110_400;
 
 // ─── Storage Keys ───────────────────────────────────────
 
@@ -64,6 +94,11 @@ pub enum DataKey {
     FeePer100k,
     /// Two-step admin rotation: proposed new admin, pending acceptance.
     PendingAdmin,
+    /// Minimum total_in (base units) for orders escrowing this token —
+    /// the dust floor. Unset = no floor.
+    MinOrder(Address),
+    /// Number of Active orders held by a maker.
+    MakerActive(Address),
 }
 
 // ─── Types ──────────────────────────────────────────────
@@ -143,6 +178,13 @@ pub enum TwapError {
     OrderNotExpired = 20,
     Overflow = 21,
     NoPendingAdmin = 22,
+    /// Slice is smaller than half of what the schedule has made due.
+    SliceTooSmall = 23,
+    BelowMinimumOrder = 24,
+    MakerOrderLimit = 25,
+    VenueExists = 26,
+    /// An adapter left this contract with less token_out than before.
+    VenueMisbehaved = 27,
 }
 
 // ─── Contract ───────────────────────────────────────────
@@ -230,9 +272,17 @@ impl TwapBook {
         contract_address: Address,
     ) -> Result<(), TwapError> {
         Self::require_admin(&env)?;
+        Self::bump_instance_ttl(&env);
+        let key = DataKey::Venue(venue_id);
+        // Never overwrite silently: replacing an adapter is remove + register,
+        // two events an observer can see.
+        if env.storage().persistent().has(&key) {
+            return Err(TwapError::VenueExists);
+        }
+        env.storage().persistent().set(&key, &contract_address);
         env.storage()
             .persistent()
-            .set(&DataKey::Venue(venue_id), &contract_address);
+            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
         env.events().publish(
             (symbol_short!("twap"), symbol_short!("venue")),
             (venue_id, contract_address),
@@ -243,8 +293,49 @@ impl TwapBook {
     /// Remove a venue. Admin only.
     pub fn remove_venue(env: Env, venue_id: u32) -> Result<(), TwapError> {
         Self::require_admin(&env)?;
-        env.storage().persistent().remove(&DataKey::Venue(venue_id));
+        Self::bump_instance_ttl(&env);
+        let key = DataKey::Venue(venue_id);
+        if !env.storage().persistent().has(&key) {
+            return Err(TwapError::VenueNotFound);
+        }
+        env.storage().persistent().remove(&key);
+        env.events().publish(
+            (symbol_short!("twap"), symbol_short!("venue_rm")),
+            venue_id,
+        );
         Ok(())
+    }
+
+    /// Set the minimum order size (base units) for orders escrowing
+    /// `token` — the dust floor. Admin only; 0 clears the floor.
+    pub fn set_min_order(env: Env, token: Address, min_amount: i128) -> Result<(), TwapError> {
+        Self::require_admin(&env)?;
+        Self::bump_instance_ttl(&env);
+        if min_amount < 0 {
+            return Err(TwapError::InvalidAmount);
+        }
+        let key = DataKey::MinOrder(token.clone());
+        if min_amount == 0 {
+            env.storage().persistent().remove(&key);
+        } else {
+            env.storage().persistent().set(&key, &min_amount);
+            env.storage()
+                .persistent()
+                .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        }
+        env.events().publish(
+            (symbol_short!("twap"), symbol_short!("min_order")),
+            (token, min_amount),
+        );
+        Ok(())
+    }
+
+    /// Minimum order size for a token (0 = no floor).
+    pub fn get_min_order(env: Env, token: Address) -> i128 {
+        env.storage()
+            .persistent()
+            .get(&DataKey::MinOrder(token))
+            .unwrap_or(0)
     }
 
     /// Place a TWAP order. Escrows `total_in` of token_in.
@@ -253,6 +344,11 @@ impl TwapBook {
     /// per token_in). Pass 0/0 to bound each slice by the SwapBook oracle
     /// instead — requires max_slippage_bps in 1..=1000 and a FRESH oracle
     /// price for the pair at placement time.
+    ///
+    /// A fixed-limit order may also set max_slippage_bps (0..=1000): when
+    /// SwapBook has a fresh oracle price at slice time, the slice must
+    /// clear BOTH the limit and oracle fair value minus that band
+    /// (0 = DEFAULT_ORACLE_BAND_BPS).
     pub fn place_twap(
         env: Env,
         maker: Address,
@@ -276,8 +372,19 @@ impl TwapBook {
         if token_in == token_out {
             return Err(TwapError::SameToken);
         }
-        if end_ledger < now + MIN_DURATION_LEDGERS {
+        if end_ledger < now + MIN_DURATION_LEDGERS
+            || end_ledger > now.saturating_add(MAX_DURATION_LEDGERS)
+        {
             return Err(TwapError::InvalidSchedule);
+        }
+        let min_key = DataKey::MinOrder(token_in.clone());
+        if let Some(min) = env.storage().persistent().get::<DataKey, i128>(&min_key) {
+            if total_in < min {
+                return Err(TwapError::BelowMinimumOrder);
+            }
+            env.storage()
+                .persistent()
+                .extend_ttl(&min_key, TTL_THRESHOLD, TTL_EXTEND_TO);
         }
         if max_slice_in <= 0 || max_slice_in > total_in {
             return Err(TwapError::InvalidParams);
@@ -297,6 +404,8 @@ impl TwapBook {
             // Oracle-bound order: a fresh price must exist NOW so the order
             // can't be placed unexecutable.
             Self::read_fresh_oracle(&env, &token_in, &token_out)?;
+        } else if max_slippage_bps > MAX_SLIPPAGE_BPS {
+            return Err(TwapError::InvalidPricing);
         }
 
         let mut index: Vec<u64> = env
@@ -306,6 +415,11 @@ impl TwapBook {
             .unwrap_or(Vec::new(&env));
         if index.len() >= MAX_ACTIVE_ORDERS {
             return Err(TwapError::BookFull);
+        }
+        let maker_key = DataKey::MakerActive(maker.clone());
+        let maker_active: u32 = env.storage().persistent().get(&maker_key).unwrap_or(0);
+        if maker_active >= MAX_ACTIVE_PER_MAKER {
+            return Err(TwapError::MakerOrderLimit);
         }
 
         // Escrow
@@ -347,9 +461,11 @@ impl TwapBook {
 
         index.push_back(order_id);
         env.storage().instance().set(&DataKey::ActiveIndex, &index);
+        env.storage().persistent().set(&maker_key, &(maker_active + 1));
         env.storage()
-            .instance()
-            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+            .persistent()
+            .extend_ttl(&maker_key, TTL_THRESHOLD, MAX_TTL_EXTEND_TO.min(env.storage().max_ttl()));
+        Self::bump_instance_ttl(&env);
 
         env.events().publish(
             (symbol_short!("twap"), symbol_short!("placed"), order_id),
@@ -367,6 +483,7 @@ impl TwapBook {
         amount_in: i128,
         segments: Vec<RouteSegment>,
     ) -> Result<i128, TwapError> {
+        Self::bump_instance_ttl(&env);
         let mut order = Self::read_order(&env, order_id)?;
         let now = env.ledger().sequence();
 
@@ -406,6 +523,21 @@ impl TwapBook {
             return Err(TwapError::AheadOfSchedule);
         }
 
+        // ── MINIMUM SLICE ──
+        // Every successful slice restarts the cadence gap, so without a
+        // floor a caller could land a 1-stroop slice each time the gap
+        // opens and stall the order. When the order is behind schedule a
+        // slice must fill at least half of what is due (bounded by the
+        // per-slice cap and the remainder). A caller can then never hold
+        // the order more than about one gap's worth behind.
+        let due = on_schedule - order.filled_in;
+        if due > 0 {
+            let base = due.min(order.max_slice_in).min(remaining);
+            if amount_in < (base + 1) / 2 {
+                return Err(TwapError::SliceTooSmall);
+            }
+        }
+
         // ── EXECUTE ── (push-funds pattern; adapters send token_out back)
         Self::validate_segments(&segments, amount_in)?;
         let total_out = Self::execute_segments(&env, &order.token_in, &order.token_out, &segments)?;
@@ -415,7 +547,31 @@ impl TwapBook {
 
         // ── PRICE FLOOR ──
         let min_net = if order.limit_num > 0 {
-            Self::muldiv_ceil(&env, amount_in, order.limit_num, order.limit_den)
+            let limit_min = Self::muldiv_ceil(&env, amount_in, order.limit_num, order.limit_den);
+            // The limit alone lets a caller push a venue down to the limit
+            // and keep the difference. Where SwapBook has a fresh oracle
+            // price, also require fair value minus a band. No fresh price
+            // (pair has no feed, or it is stale) leaves the limit as the
+            // only bound — a fixed-limit order must stay executable on
+            // pairs without an oracle.
+            match Self::try_fresh_oracle(&env, &order.token_in, &order.token_out) {
+                Some((num, den)) => {
+                    let band = if order.max_slippage_bps > 0 {
+                        order.max_slippage_bps
+                    } else {
+                        DEFAULT_ORACLE_BAND_BPS
+                    };
+                    let fair = Self::muldiv_floor(&env, amount_in, num, den);
+                    let oracle_min = Self::muldiv_ceil(
+                        &env,
+                        fair,
+                        BPS_DENOMINATOR - band as i128,
+                        BPS_DENOMINATOR,
+                    );
+                    limit_min.max(oracle_min)
+                }
+                None => limit_min,
+            }
         } else {
             let (num, den) = Self::read_fresh_oracle(&env, &order.token_in, &order.token_out)?;
             let fair = Self::muldiv_floor(&env, amount_in, num, den);
@@ -452,6 +608,7 @@ impl TwapBook {
         Self::write_order(&env, order_id, &order);
         if completed {
             Self::deindex(&env, order_id);
+            Self::release_maker_slot(&env, &order.maker);
             env.events().publish(
                 (symbol_short!("twap"), symbol_short!("complete"), order_id),
                 (order.filled_in, order.received_out),
@@ -476,6 +633,7 @@ impl TwapBook {
         Self::refund_remaining(&env, &mut order, TwapStatus::Cancelled);
         Self::write_order(&env, order_id, &order);
         Self::deindex(&env, order_id);
+        Self::release_maker_slot(&env, &order.maker);
         env.events().publish(
             (symbol_short!("twap"), symbol_short!("cancel"), order_id),
             (),
@@ -496,6 +654,7 @@ impl TwapBook {
         Self::refund_remaining(&env, &mut order, TwapStatus::Expired);
         Self::write_order(&env, order_id, &order);
         Self::deindex(&env, order_id);
+        Self::release_maker_slot(&env, &order.maker);
         env.events().publish(
             (symbol_short!("twap"), symbol_short!("expired"), order_id),
             (),
@@ -514,6 +673,14 @@ impl TwapBook {
             .instance()
             .get(&DataKey::ActiveIndex)
             .unwrap_or(Vec::new(&env))
+    }
+
+    /// Number of Active orders a maker holds (cap: MAX_ACTIVE_PER_MAKER).
+    pub fn get_maker_active(env: Env, maker: Address) -> u32 {
+        env.storage()
+            .persistent()
+            .get(&DataKey::MakerActive(maker))
+            .unwrap_or(0)
     }
 
     pub fn get_venue(env: Env, venue_id: u32) -> Result<Address, TwapError> {
@@ -552,9 +719,36 @@ impl TwapBook {
     fn write_order(env: &Env, order_id: u64, order: &TwapOrder) {
         let key = DataKey::Order(order_id);
         env.storage().persistent().set(&key, order);
+        // The usual 30-day refresh, widened to cover the order's own
+        // end_ledger so a long schedule never archives while still live.
+        let needed = order
+            .end_ledger
+            .saturating_sub(env.ledger().sequence())
+            .saturating_add(1);
+        let cap = MAX_TTL_EXTEND_TO.min(env.storage().max_ttl());
+        let extend_to = TTL_EXTEND_TO.max(needed).min(cap);
+        let threshold = TTL_THRESHOLD.max(needed).min(extend_to);
         env.storage()
             .persistent()
-            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+            .extend_ttl(&key, threshold, extend_to);
+    }
+
+    /// Keep the instance (admin, fee, active index, next id) alive.
+    fn bump_instance_ttl(env: &Env) {
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+    }
+
+    /// Release the maker's slot when an order leaves Active.
+    fn release_maker_slot(env: &Env, maker: &Address) {
+        let key = DataKey::MakerActive(maker.clone());
+        let count: u32 = env.storage().persistent().get(&key).unwrap_or(0);
+        if count <= 1 {
+            env.storage().persistent().remove(&key);
+        } else {
+            env.storage().persistent().set(&key, &(count - 1));
+        }
     }
 
     fn refund_remaining(env: &Env, order: &mut TwapOrder, status: TwapStatus) {
@@ -611,6 +805,27 @@ impl TwapBook {
         Ok((num, den))
     }
 
+    /// Like read_fresh_oracle, but None when the pair has no price or the
+    /// price is stale (SwapBook's getter errors in both cases).
+    fn try_fresh_oracle(env: &Env, token_in: &Address, token_out: &Address) -> Option<(i128, i128)> {
+        let swap_book: Address = env.storage().instance().get(&DataKey::SwapBook)?;
+        let res = env.try_invoke_contract::<(i128, i128, u32), soroban_sdk::Error>(
+            &swap_book,
+            &Symbol::new(env, "get_oracle_price"),
+            soroban_sdk::vec![env, token_in.into_val(env), token_out.into_val(env)],
+        );
+        match res {
+            Ok(Ok((num, den, updated_at)))
+                if num > 0
+                    && den > 0
+                    && env.ledger().sequence() <= updated_at.saturating_add(ORACLE_STALE_LEDGERS) =>
+            {
+                Some((num, den))
+            }
+            _ => None,
+        }
+    }
+
     fn validate_segments(segments: &Vec<RouteSegment>, total: i128) -> Result<(), TwapError> {
         if segments.is_empty() {
             return Err(TwapError::InvalidRoute);
@@ -629,8 +844,10 @@ impl TwapBook {
         Ok(())
     }
 
-    /// Push token_in to each adapter, invoke `swap`, sum what comes back.
-    /// Identical interface to the Router's venue adapters.
+    /// Push token_in to each adapter, invoke `swap`, and count what
+    /// actually arrived: this contract's token_out balance change, NOT
+    /// the adapter's return value. Identical interface to the Router's
+    /// venue adapters.
     fn execute_segments(
         env: &Env,
         token_in: &Address,
@@ -638,16 +855,23 @@ impl TwapBook {
         segments: &Vec<RouteSegment>,
     ) -> Result<i128, TwapError> {
         let token_in_client = token::Client::new(env, token_in);
+        let token_out_client = token::Client::new(env, token_out);
+        let me = env.current_contract_address();
         let mut total_out: i128 = 0;
         for i in 0..segments.len() {
             let seg = segments.get(i).unwrap();
+            let venue_key = DataKey::Venue(seg.venue_id);
             let venue: Address = env
                 .storage()
                 .persistent()
-                .get(&DataKey::Venue(seg.venue_id))
+                .get(&venue_key)
                 .ok_or(TwapError::VenueNotFound)?;
-            token_in_client.transfer(&env.current_contract_address(), &venue, &seg.amount_in);
-            let received: i128 = env.invoke_contract(
+            env.storage()
+                .persistent()
+                .extend_ttl(&venue_key, TTL_THRESHOLD, TTL_EXTEND_TO);
+            let before = token_out_client.balance(&me);
+            token_in_client.transfer(&me, &venue, &seg.amount_in);
+            let _reported: i128 = env.invoke_contract(
                 &venue,
                 &Symbol::new(env, "swap"),
                 soroban_sdk::vec![
@@ -659,6 +883,11 @@ impl TwapBook {
                     seg.min_amount_out.into_val(env),
                 ],
             );
+            let after = token_out_client.balance(&me);
+            if after < before {
+                return Err(TwapError::VenueMisbehaved);
+            }
+            let received = after - before;
             if received < seg.min_amount_out {
                 return Err(TwapError::InsufficientOutput);
             }

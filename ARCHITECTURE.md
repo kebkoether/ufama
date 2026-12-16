@@ -12,8 +12,8 @@ three execution styles sharing one venue layer:
 
 | Style | Contract | Fee | Who executes |
 |---|---|---|---|
-| Instant swap | `Router` | 0.5 bps (fixed, compile-time) | User signs, one tx |
-| P2P limit order | `SwapBook` | 0.5 bps (fixed, compile-time) | Taker fills; optional timer → permissionless keeper routes |
+| Instant swap | `Router` | Flat fee 0 by default (admin-settable, hard-capped at 0.5 bps) plus a share of price improvement above the quote (default 25%, admin-settable, hard-capped at 50%) | User signs, one tx |
+| P2P limit order | `SwapBook` | 0.5 bps by default (admin-settable, hard-capped at 0.5 bps) | Taker fills; optional timer → permissionless keeper routes |
 | TWAP | `TwapBook` | ≤ 10 bps (admin-settable, hard-capped on-chain) | Permissionless keeper runs slices |
 
 All protocol fees land in the `FeeVault` contract. Users sign every
@@ -150,9 +150,14 @@ persistent funds.
   entry point. In one invocation: claims the timer-expired order from
   SwapBook (escrow moves to the Router, the maker's on-chain `min_out`
   comes back), executes the route, deducts the fee, enforces
-  `net ≥ min_out`, and pays the maker. A caller gains nothing — proceeds
-  always go to the maker — and a bad route reverts atomically, restoring
-  the order.
+  `net ≥ min_out`, and pays the maker. Proceeds always go to the maker and
+  a bad route reverts atomically, restoring the order. The entry point is
+  callable from another contract, so a caller can move a venue's price,
+  route the order and move it back in one invocation, keeping the gap
+  between the market and `min_out`. `min_out` is therefore the bound that
+  matters: the maker's own price, raised by SwapBook to oracle fair value
+  minus 1% whenever it holds a fresh oracle price for the pair. On a pair
+  with no oracle price the maker's minimum is the only bound.
 
 **Push-funds pattern**: for each segment the Router transfers `token_in`
 directly to the adapter (invoker auth — the Router is the direct invoker of
@@ -193,7 +198,8 @@ Active orders are capped at `MAX_ACTIVE_ORDERS = 500`.
 
 The destination for all protocol fees. Deliberately minimal: balances are
 the token balances themselves (no shadow accounting to drift or strand
-fees). `withdraw(token, to, amount)` and `set_admin` are admin-only;
+fees). `withdraw(token, to, amount)` is admin-only; the admin rotates in
+two steps (`transfer_admin` then `accept_admin` by the new address);
 `get_balance` / `get_admin` are public reads.
 
 ### RfqSettle — firm quotes, atomic delivery-versus-payment
@@ -271,10 +277,10 @@ funds at rest.
 
 | Role | Mechanism | Can | Cannot |
 |---|---|---|---|
-| Contract admin | `require_auth` on stored `Admin` address | Register/remove venues, set TwapBook fee (≤ 10 bps), set oracle admin, set SwapBook's router, withdraw from FeeVault | Touch escrowed user funds, raise fees above compiled caps, change deployed code |
+| Contract admin | `require_auth` on stored `Admin` address | Register/remove venues, set fees and the Router's surplus share within their caps, set oracle admin and SEP-40 feeds, set SwapBook's router, set minimum order sizes, withdraw from FeeVault. **Indirectly reaches user funds:** repointing SwapBook's router lets the new address claim the escrow of any timer-armed order; a hostile oracle feed sets the price for oracle-priced orders, oracle-bound TWAP slices and the RFQ NAV band; a hostile venue receives the funds pushed to it for a leg | Raise fees or the surplus share above compiled caps, change deployed code, withdraw escrow of orders with no timer, pay a venue more than arrived (payouts follow the contract's own balance change) |
 | Oracle admin | `require_auth` on stored `OracleAdmin` | Push oracle prices within the 20% jump cap | Set prices ≤ 0, jump > 20% per update, affect fixed-price orders |
 | Router (as contract) | Invoker auth on `claim_expired_timer` | Claim timer-expired orders — only inside an invocation that settles the maker at their floor | Claim before the maker-chosen timer, settle below `min_out` |
-| Keeper | None — permissionless | Trigger TWAP slices, timer routes, expiries | Move funds anywhere but to the maker; violate pace/price/cadence |
+| Keeper | None — permissionless | Trigger TWAP slices, timer routes, expiries; choose the route, and (being callable from a contract) move a venue's price around its own call | Move funds anywhere but to the maker; settle below the maker's limit or, where an oracle price exists, below the oracle band; violate pace/cadence; stall an order with dust slices |
 | Maker | `require_auth` | Place, cancel own orders | Cancel others' orders |
 | Taker | `require_auth` | Fill at or above the order's price terms | Underpay (ceiling math), fill expired orders |
 | RFQ maker | Pre-signed address-credential auth entry (nonce + signature expiry enforced by the host) | Deliver exactly the quoted amount to the quoted taker, once, before expiry | Be settled for a different taker/pair/amount, be replayed, be settled outside the quote's NAV band |
@@ -317,8 +323,9 @@ balance changes.
 
 | Flow | Rate | Where set | Destination |
 |---|---|---|---|
-| SwapBook fills | 0.5 bps, ceil, min 1 stroop | Compile-time constant | FeeVault |
-| Router routes (incl. timer routes) | 0.5 bps on total output, ceil | Compile-time constant | FeeVault |
+| SwapBook fills | 0.5 bps default, admin-settable 0–0.5 bps, ceil, min 1 stroop when nonzero | `set_fee`, hard cap compiled | FeeVault |
+| Router routes (incl. timer routes) | Flat fee 0 default, admin-settable 0–0.5 bps on total output, ceil | `set_fee`, hard cap compiled | FeeVault |
+| Router price improvement | 25% default of output above the caller's quoted estimate, admin-settable 0–50%, floor | `set_surplus_share`, hard cap compiled | FeeVault |
 | TWAP slices | 10 bps default, admin-settable 0–10 bps, ceil | `set_fee`, hard cap compiled | FeeVault |
 | RFQ settlements | 0.5 bps of the taker's payment, ceil, admin-settable, hard-capped | `set_fee` on RfqSettle | FeeVault |
 | Integrator partner fee | per-key `feeBps` | Backend, classic legs only | Partner address |

@@ -27,7 +27,42 @@ Resolved recently:
   accrual → withdrawal (`contracts/integration-tests`), run in CI.
 - Clippy gate in CI (`-D warnings` with three documented allows).
 - `cargo audit` in CI: 0 vulnerabilities as of 2026-08-21.
-- CoinFabrik Scout scan: all 7 crates analyzed, 0 findings at every
-  severity ([SCANS.md](./SCANS.md)).
+- CoinFabrik Scout scan (2026-11-05): all nine crates analyzed; 61
+  Critical, 73 Medium, 3 Minor, 17 Enhancement raw hits, none requiring a
+  code change after triage ([SCANS.md](./SCANS.md)). The earlier "0
+  findings" result from 2026-08-21 was a run in which the detectors never
+  executed.
 - Threat model + dataflow diagram (THREAT_MODEL.md), security policy
   (SECURITY.md), Apache-2.0 license, pinned Rust toolchain.
+
+## External review, 2026-12-06
+
+An independent review of `main` at `73bd4e7` reported the findings below
+(IDs are the reviewer's). Contract fixes are in the sources on `main` and
+are **not deployed**: they ship with the post-audit contract set. Each
+tested finding has a regression test named in the last column.
+
+| ID | Finding | Resolution | Test |
+|---|---|---|---|
+| C1 | `SwapBook.fill_order` charged the full payment for whatever was left of the order | `fill_order` takes `expected_amount_in` and reverts with `FillSizeChanged` if the remainder differs. Backend's legacy path now always uses `partial_fill` | `test_fill_order_reverts_when_order_shrinks_first` |
+| C2 | Permissionless slice / timer route can be sandwiched down to the maker's floor | Floor raised to oracle fair value minus a band whenever SwapBook has a fresh price (TwapBook fixed-limit slices; SwapBook timer claims for Fixed orders). **Residual:** on pairs with no oracle price the maker's limit is the only bound (documented; T-CH-3) | `test_fixed_limit_slice_is_oracle_banded_when_price_exists`, `test_timer_claim_floor_uses_oracle_band_for_fixed_orders`, `test_timer_route_is_oracle_banded_for_fixed_orders` |
+| C3 | TwapBook (and Router) paid out on the adapter's reported number | Both count a leg's output as their own balance change | `test_lying_venue_cannot_drain_pooled_escrow`, `test_lying_venue_is_not_paid_from_other_legs` |
+| C4 | 500 dust orders could close the TwapBook | Per-token minimum order (`set_min_order`), 10 active orders per maker, 90-day maximum schedule. **Operational:** set a minimum for each supported token at deployment | `test_order_limits_stop_book_squatting` |
+| C5 | Dust slices restarted the cadence gap and stalled an order | A slice must fill at least half of what the schedule has made due | `test_dust_slice_cannot_stall_order` |
+| C6 | Single admin key reaches timer-armed escrow and the oracle; docs said it could not | Docs corrected (SECURITY, ARCHITECTURE, THREAT_MODEL). **Open:** convert the admin account to multisig before launch (item 2 above) | — |
+| C7 | Adapters pick a pool on-chain by a different rule than the backend quotes from | **Open.** Not changed in this pass; candidate fix is to carry the pool in the route's venue data (Router v1.3 `data`) and have the adapter verify it | — |
+| C8 | RfqSettle cancel record lapsed before a far-dated quote did | Cancels are written to persistent storage and never lapse | `cancelled_nonce_never_becomes_settlable_again` |
+| C9 | No or partial storage TTL extension | Router, TwapBook and all adapters extend instance and venue/pin entries on use; TwapBook orders are extended to cover their own schedule | `test_order_ttl_covers_long_schedule` |
+| C10 | TwapBook `register_venue` overwrote silently; `remove_venue` emitted nothing | Duplicate registration rejected; removal emits an event and rejects an unknown id | `test_venue_registry_rejects_overwrite_and_missing_remove` |
+| C11 | Any `price_mode` other than 1 was treated as Fixed | Values other than 0 and 1 are rejected | `test_unknown_price_mode_rejected` |
+| O1 | Maker bot and SDK signed whatever authorization entry the API returned | Entries are decoded and checked against the maker's own quote before signing (separate PR) | see that PR |
+| O2, Q1–Q6 | Surplus share undisclosed; quote-panel figures understated or mislabeled | Disclosed and corrected (separate PR) | see that PR |
+| O3 | `/api/health` degraded on protocol-30 ledger headers | Fixed (latest-ledger lookup no longer decodes the header) | — |
+| O4 | Oracle pusher prices SolvBTC pairs off CoinGecko `bitcoin` | **Open — confirm before launch** whether these pushes are live and replace the source | — |
+| D1–D7 | Docs contradicting the code | Corrected in this pass | — |
+| D8 | Audit tag no longer matches `main` | **Open:** cut a new tag once these changes merge; `audit-2026-11-05` is superseded ([SCOPE.md](./SCOPE.md)) | — |
+
+Test and build gaps the review listed that remain open: no fuzz or
+property tests; adapters are tested only against mocks; all but one
+contract test uses `mock_all_auths`; full wasm hashes and a reproducible
+build are not yet published for every contract.

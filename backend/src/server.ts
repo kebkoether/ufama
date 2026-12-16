@@ -1669,19 +1669,17 @@ app.post('/api/peer-swap/build', async (req, res) => {
     } else {
       // v1.0 contracts: separate transactions per fill + placement
       for (const fill of fills) {
-        const method = fill.full ? 'fill_order' : 'partial_fill';
-        const args = fill.full
-          ? [
-              StellarClient.toAddress(sourceAddress),
-              StellarClient.toU64(fill.orderId),
-              StellarClient.toI128(fill.paymentOut),
-            ]
-          : [
-              StellarClient.toAddress(sourceAddress),
-              StellarClient.toU64(fill.orderId),
-              StellarClient.toI128(fill.fillAmountIn),
-              StellarClient.toI128(fill.paymentOut),
-            ];
+        // Always partial_fill, even for a full fill: it names the size
+        // being paid for, so if the order shrinks before this lands the
+        // contract reverts (FillExceedsRemaining) instead of charging the
+        // full payment for what is left.
+        const method = 'partial_fill';
+        const args = [
+          StellarClient.toAddress(sourceAddress),
+          StellarClient.toU64(fill.orderId),
+          StellarClient.toI128(fill.fillAmountIn),
+          StellarClient.toI128(fill.paymentOut),
+        ];
         try {
           xdrs.push(
             await stellar.buildTransaction(

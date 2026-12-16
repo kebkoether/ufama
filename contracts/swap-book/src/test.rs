@@ -122,7 +122,7 @@ fn test_fill_order_pays_maker_and_fee() {
         &10_000_0000000, &9_999_5000000, &200,
         &0, &0, &0,
     &no_excl(&t.env));
-    client.fill_order(&t.taker, &order_id, &10_000_0000000);
+    client.fill_order(&t.taker, &order_id, &client.get_order(&order_id).amount_in_remaining, &10_000_0000000);
 
     let order = client.get_order(&order_id);
     assert_eq!(order.status, OrderStatus::Filled);
@@ -197,11 +197,11 @@ fn test_maker_floor_is_net_of_fee() {
     let order_id = place_1to1(&client, &t, amount, 10_000);
 
     // Gross == floor: maker would net floor - fee → rejected
-    assert!(client.try_fill_order(&t.taker, &order_id, &amount).is_err());
+    assert!(client.try_fill_order(&t.taker, &order_id, &client.get_order(&order_id).amount_in_remaining, &amount).is_err());
     // Gross == floor + fee(gross): maker nets exactly the floor → accepted
     let gross = gross_for(amount);
     let before = TokenClient::new(&t.env, &t.token_b).balance(&t.maker);
-    client.fill_order(&t.taker, &order_id, &gross);
+    client.fill_order(&t.taker, &order_id, &client.get_order(&order_id).amount_in_remaining, &gross);
     let received = TokenClient::new(&t.env, &t.token_b).balance(&t.maker) - before;
     assert_eq!(received, amount);
     assert_eq!(
@@ -212,8 +212,8 @@ fn test_maker_floor_is_net_of_fee() {
     // Fee holiday: the floor and the gross coincide again
     client.set_fee(&0);
     let order2 = place_1to1(&client, &t, amount, 10_000);
-    assert!(client.try_fill_order(&t.taker, &order2, &(amount - 1)).is_err());
-    client.fill_order(&t.taker, &order2, &amount);
+    assert!(client.try_fill_order(&t.taker, &order2, &client.get_order(&order2).amount_in_remaining, &(amount - 1)).is_err());
+    client.fill_order(&t.taker, &order2, &client.get_order(&order2).amount_in_remaining, &amount);
 }
 
 #[test]
@@ -319,7 +319,7 @@ fn test_fill_expired_order_rejected() {
         &0, &0, &0,
     &no_excl(&t.env));
     advance_to(&t.env, 200);
-    assert!(client.try_fill_order(&t.taker, &order_id, &10_000_0000000).is_err());
+    assert!(client.try_fill_order(&t.taker, &order_id, &client.get_order(&order_id).amount_in_remaining, &10_000_0000000).is_err());
 }
 
 // ─── quote_fill (taker-direction quoting) ─────────────
@@ -383,7 +383,7 @@ fn test_oracle_order_fill() {
         &no_excl(&t.env));
 
     // Fill at oracle fair value (62,000 B for 1 A)
-    client.fill_order(&t.taker, &order_id, &62_000_0000000);
+    client.fill_order(&t.taker, &order_id, &client.get_order(&order_id).amount_in_remaining, &62_000_0000000);
     assert_eq!(client.get_order(&order_id).status, OrderStatus::Filled);
 }
 
@@ -398,7 +398,7 @@ fn test_oracle_slippage_exceeded() {
         &1, &50, &0,
     &no_excl(&t.env));
     // 61,000 is ~1.6% below fair — beyond 50 bps tolerance
-    assert!(client.try_fill_order(&t.taker, &order_id, &61_000_0000000).is_err());
+    assert!(client.try_fill_order(&t.taker, &order_id, &client.get_order(&order_id).amount_in_remaining, &61_000_0000000).is_err());
 }
 
 #[test]
@@ -440,7 +440,7 @@ fn test_oracle_stale_price_rejected() {
 
     // Advance past staleness window (1000 ledgers)
     advance_to(&t.env, 100 + 1001 + 1);
-    assert!(client.try_fill_order(&t.taker, &order_id, &62_000_0000000).is_err());
+    assert!(client.try_fill_order(&t.taker, &order_id, &client.get_order(&order_id).amount_in_remaining, &62_000_0000000).is_err());
 }
 
 #[test]
@@ -534,13 +534,13 @@ fn test_excluded_counterparty_blocked() {
     let pay = gross_for(1_000_0000000);
 
     // The excluded wallet cannot fill — not even partially
-    assert!(client.try_fill_order(&blocked, &order_id, &pay).is_err());
+    assert!(client.try_fill_order(&blocked, &order_id, &client.get_order(&order_id).amount_in_remaining, &pay).is_err());
     assert!(client
         .try_partial_fill(&blocked, &order_id, &1_0000000, &gross_for(1_0000000))
         .is_err());
 
     // Anyone else can
-    client.fill_order(&t.taker, &order_id, &pay);
+    client.fill_order(&t.taker, &order_id, &client.get_order(&order_id).amount_in_remaining, &pay);
     assert_eq!(client.get_order(&order_id).amount_in_remaining, 0);
 }
 
@@ -554,7 +554,7 @@ fn test_self_fill_rejected() {
         &0, &0, &0, &no_excl(&t.env),
     );
     assert!(client
-        .try_fill_order(&t.maker, &order_id, &1_000_0000000)
+        .try_fill_order(&t.maker, &order_id, &client.get_order(&order_id).amount_in_remaining, &1_000_0000000)
         .is_err());
 }
 
@@ -591,7 +591,7 @@ fn test_fee_settable_within_cap() {
         &0, &0, &0, &no_excl(&t.env),
     );
     let maker_b_before = TokenClient::new(&t.env, &t.token_b).balance(&t.maker);
-    client.fill_order(&t.taker, &order_id, &1_000_0000000);
+    client.fill_order(&t.taker, &order_id, &client.get_order(&order_id).amount_in_remaining, &1_000_0000000);
     assert_eq!(
         TokenClient::new(&t.env, &t.token_b).balance(&t.maker),
         maker_b_before + 1_000_0000000
@@ -772,8 +772,8 @@ fn test_sep40_preferred_over_pushed_price_and_fails_closed() {
     // fair = 100 A * 2 = 200 B; floor = ceil(fair * 99%) = 198 B net,
     // which the taker must send gross of the fee
     let min_pay = gross_for((200_0000000i128 * 9_900 + 10_000 - 1) / 10_000);
-    assert!(client.try_fill_order(&t.taker, &order_id, &(min_pay - 1)).is_err());
-    client.fill_order(&t.taker, &order_id, &min_pay);
+    assert!(client.try_fill_order(&t.taker, &order_id, &client.get_order(&order_id).amount_in_remaining, &(min_pay - 1)).is_err());
+    client.fill_order(&t.taker, &order_id, &client.get_order(&order_id).amount_in_remaining, &min_pay);
 
     // Stale SEP-40 price fails CLOSED (no fallback to the pushed price)
     let order2 = client.place_order(
@@ -782,7 +782,7 @@ fn test_sep40_preferred_over_pushed_price_and_fails_closed() {
         &1, &100, &0, &no_excl(&t.env),
     );
     t.env.ledger().with_mut(|li| li.timestamp += 301);
-    assert!(client.try_fill_order(&t.taker, &order2, &min_pay).is_err());
+    assert!(client.try_fill_order(&t.taker, &order2, &client.get_order(&order2).amount_in_remaining, &min_pay).is_err());
 
     // Removing one feed drops the pair back to the pushed price (62,000)
     client.remove_sep40_feed(&t.token_b);
@@ -794,7 +794,7 @@ fn test_sep40_preferred_over_pushed_price_and_fails_closed() {
     // fair = 1 A * 62,000 = 62,000 B; floor = ceil(62,000 * 99%), gross of fee
     let pushed_floor = gross_for((62_000_0000000i128 * 9_900 + 10_000 - 1) / 10_000);
     StellarAssetClient::new(&t.env, &t.token_b).mint(&t.taker, &62_000_0000000);
-    client.fill_order(&t.taker, &order3, &pushed_floor);
+    client.fill_order(&t.taker, &order3, &client.get_order(&order3).amount_in_remaining, &pushed_floor);
 }
 
 // ─── v1.2 hardening ──────────────────────────────────────
@@ -1050,7 +1050,7 @@ fn test_maker_pair_open_order_cap() {
             &0, &0, &0, &no_excl(&t.env),
         )
         .is_err());
-    client.fill_order(&t.taker, &ids.get(1).unwrap(), &gross_for(5_000_000));
+    client.fill_order(&t.taker, &ids.get(1).unwrap(), &client.get_order(&ids.get(1).unwrap()).amount_in_remaining, &gross_for(5_000_000));
     place_1to1(&client, &t, 1_0000000, 10_000);
 
     // Expiry frees a slot
@@ -1119,7 +1119,7 @@ fn test_order_ttl_covers_expiry() {
     // still readable and fillable
     advance_to(&t.env, seq + 1_036_800);
     assert_eq!(client.get_order(&far_id).status, OrderStatus::Open);
-    client.fill_order(&t.taker, &far_id, &gross_for(1_0000000));
+    client.fill_order(&t.taker, &far_id, &client.get_order(&far_id).amount_in_remaining, &gross_for(1_0000000));
 }
 
 /// L1: bump_ttl is permissionless and re-extends an order's entries.
@@ -1264,4 +1264,90 @@ fn test_admin_setters_emit_events() {
             )
         ]
     );
+}
+
+// ─── Review findings C1, C2, C11 ──────────────────────
+
+/// C1: fill_order names the size it pays for. If the order shrinks
+/// first, the taker's transaction reverts instead of paying the full
+/// price for what is left.
+#[test]
+fn test_fill_order_reverts_when_order_shrinks_first() {
+    let t = setup();
+    let client = SwapBookClient::new(&t.env, &t.contract_id);
+    let amount = 1_000_0000000i128;
+    let order_id = place_1to1(&client, &t, amount, 10_000);
+
+    // Someone else takes 999 of the 1,000 first.
+    let other = Address::generate(&t.env);
+    StellarAssetClient::new(&t.env, &t.token_b).mint(&other, &amount);
+    let part = 999_0000000i128;
+    client.partial_fill(&other, &order_id, &part, &gross_for(part));
+
+    // The victim signed for the full 1,000 and pays for the full 1,000.
+    let b_before = TokenClient::new(&t.env, &t.token_b).balance(&t.taker);
+    let res = client.try_fill_order(&t.taker, &order_id, &amount, &gross_for(amount));
+    assert_eq!(res.err().unwrap().unwrap(), SwapBookError::FillSizeChanged);
+    assert_eq!(TokenClient::new(&t.env, &t.token_b).balance(&t.taker), b_before);
+
+    // Naming the real remainder works, at the remainder's price.
+    let rest = amount - part;
+    client.fill_order(&t.taker, &order_id, &rest, &gross_for(rest));
+    assert_eq!(client.get_order(&order_id).amount_in_remaining, 0);
+}
+
+/// C11: only 0 (Fixed) and 1 (Oracle) are price modes.
+#[test]
+fn test_unknown_price_mode_rejected() {
+    let t = setup();
+    let client = SwapBookClient::new(&t.env, &t.contract_id);
+    let res = client.try_place_order(
+        &t.maker, &t.token_a, &t.token_b,
+        &1_000_0000000, &1_000_0000000, &10_000,
+        &2, &0, &0, &no_excl(&t.env),
+    );
+    assert_eq!(res.err().unwrap().unwrap(), SwapBookError::InvalidPriceMode);
+}
+
+/// C2: the floor handed to the Router for a timer-routed Fixed order is
+/// raised to the oracle band when a fresh price exists.
+#[test]
+fn test_timer_claim_floor_uses_oracle_band_for_fixed_orders() {
+    let t = setup();
+    let client = SwapBookClient::new(&t.env, &t.contract_id);
+    let router = Address::generate(&t.env);
+    client.set_router(&router);
+
+    let amount = 1_000_0000000i128;
+    let place = || {
+        client.place_order(
+            &t.maker, &t.token_a, &t.token_b,
+            &amount, &900_0000000, // fixed minimum 0.90
+            &10_000, &0, &0, &150, &no_excl(&t.env),
+        )
+    };
+
+    // No oracle price → the maker's own minimum.
+    let a = place();
+    advance_to(&t.env, 200);
+    assert_eq!(client.claim_expired_timer(&a).min_out, 900_0000000);
+
+    // Fresh 1:1 oracle price → fair value minus 1%.
+    advance_to(&t.env, 100);
+    let oracle_admin = Address::generate(&t.env);
+    client.set_oracle_admin(&oracle_admin);
+    client.update_oracle_price(&t.token_a, &t.token_b, &1, &1);
+    let b = place();
+    advance_to(&t.env, 200);
+    assert_eq!(client.claim_expired_timer(&b).min_out, 990_0000000);
+
+    // A maker minimum ABOVE the band is kept.
+    advance_to(&t.env, 100);
+    client.update_oracle_price(&t.token_a, &t.token_b, &1, &1);
+    let c = client.place_order(
+        &t.maker, &t.token_a, &t.token_b,
+        &amount, &999_0000000, &10_000, &0, &0, &150, &no_excl(&t.env),
+    );
+    advance_to(&t.env, 200);
+    assert_eq!(client.claim_expired_timer(&c).min_out, 999_0000000);
 }

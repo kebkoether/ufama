@@ -721,3 +721,101 @@ fn test_path_leg_data_is_forwarded_to_swap_data() {
     let received = client.execute_path(&t.user, &t.token_a, &amount, &1, &hops, &0);
     assert_eq!(received, gross - fee);
 }
+
+// ─── Review findings C2, C3 ─────────────────────────────
+
+/// A venue that reports a large output but delivers nothing.
+#[sdk_contract]
+pub struct LyingVenue;
+
+#[sdk_contractimpl]
+impl LyingVenue {
+    pub fn swap(
+        _env: Env,
+        _recipient: Address,
+        _token_in: Address,
+        _token_out: Address,
+        amount_in: i128,
+        _min_amount_out: i128,
+    ) -> i128 {
+        amount_in
+    }
+}
+
+/// C3: output is the Router's own balance change, so a venue that only
+/// REPORTS output fails the leg instead of being paid from funds the
+/// Router is holding mid-route for another leg.
+#[test]
+fn test_lying_venue_is_not_paid_from_other_legs() {
+    let t = setup(10_000);
+    let client = RouterClient::new(&t.env, &t.router_id);
+    let liar = t.env.register(LyingVenue, ());
+    client.register_venue(&9u32, &liar);
+
+    // Leg 1 is honest and leaves token_b in the Router; leg 2 lies.
+    let half = 5_000_0000000i128;
+    let segments = soroban_sdk::vec![
+        &t.env,
+        seg(&t.env, 1, half, half),
+        seg(&t.env, 9, half, half),
+    ];
+    let res = client.try_execute_route(
+        &t.user, &t.token_a, &t.token_b,
+        &(2 * half), &1, &segments, &0,
+    );
+    assert_eq!(res.err().unwrap().unwrap(), RouterError::InsufficientOutput);
+
+    // With a zero per-leg minimum the lie simply counts for nothing:
+    // the user is paid what arrived, not what was reported.
+    let segments = soroban_sdk::vec![
+        &t.env,
+        seg(&t.env, 1, half, 0),
+        seg(&t.env, 9, half, 0),
+    ];
+    let res = client.try_execute_route(
+        &t.user, &t.token_a, &t.token_b,
+        &(2 * half), &(2 * half - 10_000_000), &segments, &0,
+    );
+    assert_eq!(res.err().unwrap().unwrap(), RouterError::InsufficientOutput);
+    assert_eq!(TokenClient::new(&t.env, &t.token_b).balance(&t.user), 0);
+}
+
+/// C2: a timer-routed Fixed order is bounded by the oracle band when a
+/// fresh price exists, not only by the maker's (possibly far lower) minimum.
+#[test]
+fn test_timer_route_is_oracle_banded_for_fixed_orders() {
+    let t = setup(9_500); // venue pays 95%
+    let router = RouterClient::new(&t.env, &t.router_id);
+    let book = SwapBookClient::new(&t.env, &t.swapbook_id);
+
+    let amount = 10_000_0000000i128;
+    let place = || {
+        book.place_order(
+            &t.maker, &t.token_a, &t.token_b,
+            &amount, &9_000_0000000, // maker would accept 0.90
+            &10_000, &0, &0, &150, &soroban_sdk::vec![&t.env])
+    };
+    let segments = soroban_sdk::vec![&t.env, seg(&t.env, 1, amount, 0)];
+
+    // No oracle price: the maker's minimum is the only bound — 0.95 clears.
+    let first = place();
+    t.env.ledger().with_mut(|li| li.sequence_number = 200);
+    router.route_expired_order(&first, &segments);
+
+    // Oracle says 1.00: 0.95 is outside the 1% band and the route reverts.
+    t.env.ledger().with_mut(|li| li.sequence_number = 100);
+    let oracle_admin = Address::generate(&t.env);
+    book.set_oracle_admin(&oracle_admin);
+    book.update_oracle_price(&t.token_a, &t.token_b, &1, &1);
+    let second = place();
+    t.env.ledger().with_mut(|li| li.sequence_number = 200);
+    assert_eq!(
+        router
+            .try_route_expired_order(&second, &segments)
+            .err()
+            .unwrap()
+            .unwrap(),
+        RouterError::InsufficientOutput
+    );
+    assert_eq!(book.get_order(&second).amount_in_remaining, amount);
+}

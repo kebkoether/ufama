@@ -82,6 +82,11 @@ const MAX_SCAN_POOLS: u32 = 16;
 
 // ─── Contract ───────────────────────────────────────────
 
+// Storage TTL management (ledgers): extend when below threshold, up to
+// target (~30 days at 5s/ledger).
+const TTL_THRESHOLD: u32 = 100_000;
+const TTL_EXTEND_TO: u32 = 518_400;
+
 #[contract]
 pub struct CurveAdapter;
 
@@ -159,6 +164,11 @@ impl CurveAdapter {
         amount_in: i128,
         min_amount_out: i128,
     ) -> Result<i128, CurveAdapterError> {
+        // Keep the instance (admin, venue addresses) alive: adapters hold no
+        // funds at rest, but an archived instance stops every route.
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
         if amount_in <= 0 || min_amount_out < 0 {
             return Err(CurveAdapterError::InvalidAmount);
         }
@@ -291,11 +301,11 @@ impl CurveAdapter {
         token_in: &Address,
         token_out: &Address,
     ) -> Result<PoolInfo, CurveAdapterError> {
-        if let Some(info) = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Pool(token_in.clone(), token_out.clone()))
-        {
+        let pin_key = DataKey::Pool(token_in.clone(), token_out.clone());
+        if let Some(info) = env.storage().persistent().get::<DataKey, PoolInfo>(&pin_key) {
+            env.storage()
+                .persistent()
+                .extend_ttl(&pin_key, TTL_THRESHOLD, TTL_EXTEND_TO);
             return Ok(info);
         }
         Self::resolve_pool(env, token_in, token_out)

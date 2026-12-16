@@ -7,6 +7,14 @@ auditor: what to look at, what we believe holds, what we already know.
 
 ## Commit of record
 
+> **Superseded — re-tag pending.** The tag below predates Router v1.3,
+> the AXIS adapter and the December 2026 review fixes
+> ([REMEDIATION.md](./REMEDIATION.md), "External review"). Contract
+> sources on `main` have changed since; a new tag will be cut from the
+> commit that goes to audit, and the scope table (versions, line counts,
+> test counts, addresses) refreshed against it. The mainnet addresses in
+> the table are the previous build, not the code under audit.
+
 Tag **`audit-2026-11-05`** = `main` at
 `31c10cc4b788623ece4bcb2ecc39c4dda29e6e01` (merged 2026-11-09). Contract
 sources were frozen on 2026-11-05 when the pre-audit fixes in

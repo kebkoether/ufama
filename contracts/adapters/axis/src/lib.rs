@@ -92,6 +92,11 @@ pub enum AxisAdapterError {
     NoPendingAdmin = 9,
 }
 
+// Storage TTL management (ledgers): extend when below threshold, up to
+// target (~30 days at 5s/ledger).
+const TTL_THRESHOLD: u32 = 100_000;
+const TTL_EXTEND_TO: u32 = 518_400;
+
 #[contract]
 pub struct AxisAdapter;
 
@@ -131,6 +136,11 @@ impl AxisAdapter {
         min_amount_out: i128,
         data: Bytes,
     ) -> Result<i128, AxisAdapterError> {
+        // Keep the instance (admin, venue addresses) alive: adapters hold no
+        // funds at rest, but an archived instance stops every route.
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
         if amount_in <= 0 || min_amount_out < 0 {
             return Err(AxisAdapterError::InvalidAmount);
         }

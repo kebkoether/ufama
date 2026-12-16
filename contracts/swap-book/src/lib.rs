@@ -53,6 +53,14 @@ const MAX_EXPIRY_LEDGERS: u32 = 1_555_200;
 /// orders and lock everyone else out of the pair.
 const MAX_OPEN_PER_MAKER_PAIR: u32 = 10;
 
+/// Timer-routed Fixed orders: when a fresh oracle price exists for the
+/// pair, the Router must also clear oracle fair value minus this band —
+/// not just the maker's fixed minimum. route_expired_order is
+/// permissionless and callable from a contract, so without it a caller
+/// could push a venue down to a minimum that sits far below the market
+/// and keep the difference.
+const TIMER_ORACLE_BAND_BPS: i128 = 100;
+
 /// Storage TTL management (ledgers): extend when below threshold, up to target.
 const TTL_THRESHOLD: u32 = 100_000;
 const TTL_EXTEND_TO: u32 = 518_400; // ~30 days at 5s/ledger
@@ -261,6 +269,11 @@ pub enum SwapBookError {
     ExpiryTooFar = 28,
     NoPendingAdmin = 29,
     MakerPairLimit = 30,
+    /// fill_order: the order's remaining amount is not what the taker
+    /// signed for (someone else filled part of it first).
+    FillSizeChanged = 31,
+    /// place_order: price_mode must be 0 (Fixed) or 1 (Oracle).
+    InvalidPriceMode = 32,
 }
 
 // ─── Contract ───────────────────────────────────────────
@@ -489,10 +502,10 @@ impl SwapBook {
             return Err(SwapBookError::InvalidAmount);
         }
 
-        let mode = if price_mode == 1 {
-            PriceMode::Oracle
-        } else {
-            PriceMode::Fixed
+        let mode = match price_mode {
+            0 => PriceMode::Fixed,
+            1 => PriceMode::Oracle,
+            _ => return Err(SwapBookError::InvalidPriceMode),
         };
 
         if mode == PriceMode::Fixed && min_amount_out <= 0 {
@@ -876,14 +889,24 @@ impl SwapBook {
 
     /// Fill an order completely. The taker provides `amount_out` of token_out,
     /// and receives the maker's escrowed token_in.
+    ///
+    /// `expected_amount_in` is the remaining amount the taker is paying
+    /// for. The payment is fixed by the taker's signature but the order's
+    /// remainder is read at execution, so if someone else fills part of
+    /// the order first the call reverts with FillSizeChanged — the taker
+    /// never pays the full price for a fraction of the order.
     pub fn fill_order(
         env: Env,
         taker: Address,
         order_id: u64,
+        expected_amount_in: i128,
         amount_out: i128,
     ) -> Result<(), SwapBookError> {
         let order: Order = Self::read_order(&env, order_id)?;
         let remaining = order.amount_in_remaining;
+        if remaining != expected_amount_in {
+            return Err(SwapBookError::FillSizeChanged);
+        }
         Self::fill_internal(&env, taker, order, remaining, amount_out)
     }
 
@@ -992,7 +1015,9 @@ impl SwapBook {
     /// pay the maker at least `min_out` of token_out.
     ///
     /// `min_out` is derived on-chain from the order's own price terms:
-    ///   Fixed  → pro-rata min_amount_out over the remaining amount
+    ///   Fixed  → pro-rata min_amount_out over the remaining amount,
+    ///            raised to oracle fair value minus TIMER_ORACLE_BAND_BPS
+    ///            when a fresh oracle price exists for the pair
     ///   Oracle → current fresh oracle fair value minus max_slippage_bps
     pub fn claim_expired_timer(env: Env, order_id: u64) -> Result<ClaimedOrder, SwapBookError> {
         let router: Address = env
@@ -1021,7 +1046,26 @@ impl SwapBook {
 
         let remaining = order.amount_in_remaining;
         // The maker's price floor for the routed swap
-        let min_out = Self::required_payment(&env, &order, remaining)?;
+        let mut min_out = Self::required_payment(&env, &order, remaining)?;
+        if order.price_mode == PriceMode::Fixed {
+            // No price, or a stale one, leaves the maker's minimum as the
+            // only bound: a Fixed order must stay routable on pairs with
+            // no oracle.
+            if let Ok(price) = Self::read_oracle(&env, &order.token_in, &order.token_out) {
+                if Self::check_oracle_fresh(&env, &price).is_ok() {
+                    let fair = Self::muldiv_floor(&env, remaining, price.num, price.den);
+                    let banded = Self::muldiv_ceil(
+                        &env,
+                        fair,
+                        BPS_DENOMINATOR - TIMER_ORACLE_BAND_BPS,
+                        BPS_DENOMINATOR,
+                    );
+                    if banded > min_out {
+                        min_out = banded;
+                    }
+                }
+            }
+        }
 
         let token_in_client = token::Client::new(&env, &order.token_in);
         token_in_client.transfer(&env.current_contract_address(), &router, &remaining);

@@ -70,9 +70,17 @@ pub enum DataKey {
     /// SwapBook contract whose `get_oracle_price` supplies NAV.
     SwapBook,
     FeePer100k,
-    /// Replay record for a settled or cancelled (maker, nonce). Temporary
-    /// storage, lives `USED_TTL_LEDGERS` from the write.
+    /// Replay record for a SETTLED (maker, nonce). Temporary storage,
+    /// lives `USED_TTL_LEDGERS` from the write — long enough, because a
+    /// quote only settles while its expiry is at most
+    /// MAX_QUOTE_TTL_LEDGERS away.
     Used(Address, u64),
+    /// A nonce the maker CANCELLED. Persistent: a cancel can come long
+    /// before the quote's expiry (a quote signed with a far-dated expiry
+    /// becomes settlable only once that expiry is within
+    /// MAX_QUOTE_TTL_LEDGERS), so a record that lapsed after
+    /// USED_TTL_LEDGERS would let the cancelled quote settle later.
+    Cancelled(Address, u64),
 }
 
 /// A firm quote, from the TAKER's perspective: the taker pays
@@ -205,13 +213,21 @@ impl RfqSettle {
         Ok(fee)
     }
 
-    /// Retire a signed-but-unsettled quote: writes the replay record for
-    /// `(maker, nonce)` so no quote carrying that nonce can settle for
-    /// `USED_TTL_LEDGERS`. Only the maker can call it. Without this a
-    /// signed quote is a free option for the taker until it expires.
+    /// Retire a signed-but-unsettled quote: writes a PERMANENT cancel
+    /// record for `(maker, nonce)`, so no quote carrying that nonce can
+    /// ever settle, whatever its expiry. Only the maker can call it.
+    /// Without this a signed quote is a free option for the taker until
+    /// it expires.
     pub fn cancel_nonce(env: Env, maker: Address, nonce: u64) -> Result<(), RfqError> {
         maker.require_auth();
-        Self::mark_used(&env, &maker, nonce)?;
+        if Self::nonce_spent(&env, &maker, nonce) {
+            return Err(RfqError::AlreadyUsed);
+        }
+        let key = DataKey::Cancelled(maker.clone(), nonce);
+        env.storage().persistent().set(&key, &true);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
         env.storage()
             .instance()
             .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
@@ -226,11 +242,7 @@ impl RfqSettle {
     /// transfers. Fails with the same error settlement would.
     pub fn check_quote(env: Env, q: Quote) -> Result<QuoteCheck, RfqError> {
         Self::validate(&env, &q)?;
-        if env
-            .storage()
-            .temporary()
-            .has(&DataKey::Used(q.maker.clone(), q.nonce))
-        {
+        if Self::nonce_spent(&env, &q.maker, q.nonce) {
             return Err(RfqError::AlreadyUsed);
         }
         let (fair_out, deviation_bps) = Self::nav_check(&env, &q)?;
@@ -266,8 +278,10 @@ impl RfqSettle {
         Ok(fair)
     }
 
+    /// True if `(maker, nonce)` has settled (within the replay window)
+    /// or was cancelled (ever).
     pub fn is_used(env: Env, maker: Address, nonce: u64) -> bool {
-        env.storage().temporary().has(&DataKey::Used(maker, nonce))
+        Self::nonce_spent(&env, &maker, nonce)
     }
 
     pub fn get_fee(env: Env) -> (i128, i128) {
@@ -347,10 +361,24 @@ impl RfqSettle {
 
     // ─── Internal ───────────────────────────────────────
 
-    /// Write the replay record, refusing if one already exists.
+    /// Settled (temporary record) or cancelled (persistent record).
+    /// An archived cancel record is not readable as "absent": the host
+    /// refuses the transaction until it is restored, so archival can
+    /// never revive a cancelled quote.
+    fn nonce_spent(env: &Env, maker: &Address, nonce: u64) -> bool {
+        env.storage()
+            .temporary()
+            .has(&DataKey::Used(maker.clone(), nonce))
+            || env
+                .storage()
+                .persistent()
+                .has(&DataKey::Cancelled(maker.clone(), nonce))
+    }
+
+    /// Write the settle replay record, refusing a spent nonce.
     fn mark_used(env: &Env, maker: &Address, nonce: u64) -> Result<(), RfqError> {
         let used_key = DataKey::Used(maker.clone(), nonce);
-        if env.storage().temporary().has(&used_key) {
+        if Self::nonce_spent(env, maker, nonce) {
             return Err(RfqError::AlreadyUsed);
         }
         env.storage().temporary().set(&used_key, &true);

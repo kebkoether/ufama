@@ -384,3 +384,239 @@ fn test_completion() {
     assert_eq!(client.get_active_orders().len(), 0);
     assert_eq!(TokenClient::new(&c.env, &c.token_a).balance(&c.twap_id), 0);
 }
+
+// ─── Review findings C2–C5, C9, C10 ─────────────────────
+
+/// A venue that reports a large output but delivers nothing.
+#[sdk_contract]
+pub struct LyingVenue;
+
+#[sdk_contractimpl]
+impl LyingVenue {
+    pub fn swap(
+        _env: Env,
+        _recipient: Address,
+        _token_in: Address,
+        _token_out: Address,
+        _amount_in: i128,
+        _min_amount_out: i128,
+    ) -> i128 {
+        999_0000000
+    }
+}
+
+fn set_oracle(c: &Ctx, num: i128, den: i128) {
+    let book = SwapBookClient::new(&c.env, &c.swapbook_id);
+    let oracle_admin = Address::generate(&c.env);
+    book.set_oracle_admin(&oracle_admin);
+    book.update_oracle_price(&c.token_a, &c.token_b, &num, &den);
+}
+
+/// C3: payout follows the balance change, not the adapter's return value,
+/// so a lying venue cannot be paid out of another maker's escrow.
+#[test]
+fn test_lying_venue_cannot_drain_pooled_escrow() {
+    let c = setup(10_000);
+    let client = TwapBookClient::new(&c.env, &c.twap_id);
+    let token_b = TokenClient::new(&c.env, &c.token_b);
+
+    // A victim's order B→A sits in escrow: TwapBook holds token_b.
+    let victim = Address::generate(&c.env);
+    StellarAssetClient::new(&c.env, &c.token_b).mint(&victim, &TOTAL);
+    let victim_order = client.place_twap(
+        &victim, &c.token_b, &c.token_a, &TOTAL, &END, &1, &1, &0, &200_0000000, &10, &500,
+    );
+    assert_eq!(token_b.balance(&c.twap_id), TOTAL);
+
+    // Attacker's A→B order, routed through a venue that lies.
+    let liar = c.env.register(LyingVenue, ());
+    client.register_venue(&9u32, &liar);
+    let attacker_order = place_std(&c);
+    advance_to(&c.env, START + 100);
+    let route = soroban_sdk::vec![
+        &c.env,
+        RouteSegment { venue_id: 9, amount_in: 50_0000000, min_amount_out: 0 }
+    ];
+    let res = client.try_execute_slice(&attacker_order, &50_0000000, &route);
+    assert_eq!(res.err().unwrap().unwrap(), TwapError::InsufficientOutput);
+
+    // Victim's escrow is intact and still refundable.
+    assert_eq!(token_b.balance(&c.twap_id), TOTAL);
+    client.cancel_twap(&victim_order);
+    assert_eq!(token_b.balance(&victim), TOTAL);
+}
+
+/// C4: one wallet cannot fill the book, and dust / forever orders are refused.
+#[test]
+fn test_order_limits_stop_book_squatting() {
+    let c = setup(10_000);
+    let client = TwapBookClient::new(&c.env, &c.twap_id);
+    let place = |total: i128, end: u32| {
+        client.try_place_twap(
+            &c.maker, &c.token_a, &c.token_b, &total, &end, &1, &1, &0, &total, &10, &500,
+        )
+    };
+
+    // Schedule may not run past MAX_DURATION_LEDGERS.
+    assert_eq!(
+        place(1_0000000, u32::MAX).err().unwrap().unwrap(),
+        TwapError::InvalidSchedule
+    );
+    assert!(place(1_0000000, START + MAX_DURATION_LEDGERS).is_ok());
+
+    // Dust floor, once the admin sets one for the token.
+    client.set_min_order(&c.token_a, &1_0000000);
+    assert_eq!(client.get_min_order(&c.token_a), 1_0000000);
+    assert_eq!(place(1, END).err().unwrap().unwrap(), TwapError::BelowMinimumOrder);
+
+    // Per-maker cap (one order already placed above).
+    for _ in 1..MAX_ACTIVE_PER_MAKER {
+        assert!(place(1_0000000, END).is_ok());
+    }
+    assert_eq!(client.get_maker_active(&c.maker), MAX_ACTIVE_PER_MAKER);
+    assert_eq!(place(1_0000000, END).err().unwrap().unwrap(), TwapError::MakerOrderLimit);
+
+    // Another maker is unaffected.
+    let other = Address::generate(&c.env);
+    StellarAssetClient::new(&c.env, &c.token_a).mint(&other, &TOTAL);
+    client.place_twap(
+        &other, &c.token_a, &c.token_b, &1_0000000, &END, &1, &1, &0, &1_0000000, &10, &500,
+    );
+
+    // Cancelling frees a slot.
+    client.cancel_twap(&2);
+    assert_eq!(client.get_maker_active(&c.maker), MAX_ACTIVE_PER_MAKER - 1);
+    assert!(place(1_0000000, END).is_ok());
+}
+
+/// C5: a dust slice cannot restart the cadence gap while the order is
+/// behind schedule.
+#[test]
+fn test_dust_slice_cannot_stall_order() {
+    let c = setup(10_000);
+    let client = TwapBookClient::new(&c.env, &c.twap_id);
+    let id = place_std(&c);
+
+    // 100 ledgers in: 100 A is due (10% of 1,000 A).
+    advance_to(&c.env, START + 100);
+    let dust = client.try_execute_slice(&id, &1, &seg(&c.env, 1));
+    assert_eq!(dust.err().unwrap().unwrap(), TwapError::SliceTooSmall);
+    let just_under = 50_0000000 - 1;
+    assert_eq!(
+        client
+            .try_execute_slice(&id, &just_under, &seg(&c.env, just_under))
+            .err()
+            .unwrap()
+            .unwrap(),
+        TwapError::SliceTooSmall
+    );
+    // Half of what is due is enough.
+    client.execute_slice(&id, &50_0000000, &seg(&c.env, 50_0000000));
+
+    // Far behind schedule the floor is half the per-slice cap, not half
+    // of everything due.
+    advance_to(&c.env, START + 900);
+    assert_eq!(
+        client
+            .try_execute_slice(&id, &99_0000000, &seg(&c.env, 99_0000000))
+            .err()
+            .unwrap()
+            .unwrap(),
+        TwapError::SliceTooSmall
+    );
+    client.execute_slice(&id, &100_0000000, &seg(&c.env, 100_0000000));
+}
+
+/// C5: ahead of schedule (using catch-up headroom) any size is allowed.
+#[test]
+fn test_small_slice_allowed_when_not_behind() {
+    let c = setup(10_000);
+    let client = TwapBookClient::new(&c.env, &c.twap_id);
+    let id = place_std(&c);
+    // At the start nothing is due; headroom allows up to 50 A.
+    client.execute_slice(&id, &1_0000000, &seg(&c.env, 1_0000000));
+}
+
+/// C2: with a fresh oracle price, a fixed-limit slice must also clear
+/// oracle fair value minus the band — a caller cannot push execution
+/// down to a limit that sits far below the market.
+#[test]
+fn test_fixed_limit_slice_is_oracle_banded_when_price_exists() {
+    // Venue pays 0.97 — above the maker's 0.95 limit, below oracle − 1%.
+    let c = setup(9_700);
+    let client = TwapBookClient::new(&c.env, &c.twap_id);
+    let id = client.place_twap(
+        &c.maker, &c.token_a, &c.token_b, &TOTAL, &END,
+        &95, &100, // limit 0.95
+        &0,        // default oracle band
+        &200_0000000, &10, &500,
+    );
+    advance_to(&c.env, START + 100);
+
+    // No oracle price on SwapBook: the limit is the only bound.
+    client.execute_slice(&id, &50_0000000, &seg(&c.env, 50_0000000));
+
+    // Oracle says 1.00: 0.97 is outside the 1% default band.
+    set_oracle(&c, 1, 1);
+    advance_to(&c.env, START + 200);
+    let res = client.try_execute_slice(&id, &100_0000000, &seg(&c.env, 100_0000000));
+    assert_eq!(res.err().unwrap().unwrap(), TwapError::InsufficientOutput);
+}
+
+/// C2: the order's own max_slippage_bps widens or tightens the band.
+#[test]
+fn test_fixed_limit_order_can_set_its_own_oracle_band() {
+    let c = setup(9_700);
+    let client = TwapBookClient::new(&c.env, &c.twap_id);
+    set_oracle(&c, 1, 1);
+    let id = client.place_twap(
+        &c.maker, &c.token_a, &c.token_b, &TOTAL, &END,
+        &95, &100,
+        &400, // accept up to 4% under oracle
+        &200_0000000, &10, &500,
+    );
+    advance_to(&c.env, START + 100);
+    client.execute_slice(&id, &100_0000000, &seg(&c.env, 100_0000000));
+
+    // Out-of-range band is refused at placement.
+    let bad = client.try_place_twap(
+        &c.maker, &c.token_a, &c.token_b, &TOTAL, &END, &95, &100,
+        &(MAX_SLIPPAGE_BPS + 1), &200_0000000, &10, &500,
+    );
+    assert_eq!(bad.err().unwrap().unwrap(), TwapError::InvalidPricing);
+}
+
+/// C10: the venue registry never overwrites silently.
+#[test]
+fn test_venue_registry_rejects_overwrite_and_missing_remove() {
+    let c = setup(10_000);
+    let client = TwapBookClient::new(&c.env, &c.twap_id);
+    let other = Address::generate(&c.env);
+    assert_eq!(
+        client.try_register_venue(&1u32, &other).err().unwrap().unwrap(),
+        TwapError::VenueExists
+    );
+    client.remove_venue(&1u32);
+    assert_eq!(
+        client.try_remove_venue(&1u32).err().unwrap().unwrap(),
+        TwapError::VenueNotFound
+    );
+    client.register_venue(&1u32, &other);
+    assert_eq!(client.get_venue(&1u32), other);
+}
+
+/// C9: a long order's entry is kept alive past its own end_ledger.
+#[test]
+fn test_order_ttl_covers_long_schedule() {
+    use soroban_sdk::testutils::storage::Persistent as _;
+    let c = setup(10_000);
+    let client = TwapBookClient::new(&c.env, &c.twap_id);
+    let end = START + 1_000_000; // ~58 days, longer than the 30-day refresh
+    let id = client.place_twap(
+        &c.maker, &c.token_a, &c.token_b, &TOTAL, &end, &1, &1, &0, &200_0000000, &10, &500,
+    );
+    let ttl = c.env.as_contract(&c.twap_id, || {
+        c.env.storage().persistent().get_ttl(&DataKey::Order(id))
+    });
+    assert!(ttl >= 1_000_000, "order ttl {ttl} does not cover its schedule");
+}

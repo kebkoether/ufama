@@ -31,6 +31,13 @@ const MAX_SURPLUS_SHARE_BPS: i128 = 5_000;
 const DEFAULT_SURPLUS_SHARE_BPS: i128 = 2_500;
 const BPS_DENOMINATOR: i128 = 10_000;
 
+/// Storage TTL management (ledgers): extend when below threshold, up to
+/// target (~30 days at 5s/ledger). The Router holds no user funds at
+/// rest, so an archived entry is a liveness problem, not a loss — but a
+/// router that needs a restore before it can route is still broken.
+const TTL_THRESHOLD: u32 = 100_000;
+const TTL_EXTEND_TO: u32 = 518_400;
+
 // ─── Storage Keys ───────────────────────────────────────
 
 #[contracttype]
@@ -134,6 +141,8 @@ pub enum RouterError {
     InvalidEstimate = 17,
     Overflow = 18,
     SurplusShareAboveCap = 19,
+    /// An adapter left this contract with less token_out than before.
+    VenueMisbehaved = 20,
 }
 
 // ─── Contract ───────────────────────────────────────────
@@ -299,6 +308,7 @@ impl Router {
         estimated_out: i128,
     ) -> Result<i128, RouterError> {
         user.require_auth();
+        Self::bump_instance_ttl(&env);
 
         if total_amount_in <= 0 || min_final_out <= 0 {
             return Err(RouterError::InvalidAmount);
@@ -363,24 +373,15 @@ impl Router {
                 }
                 remaining -= leg_in;
 
-                let venue: Address = env
-                    .storage()
-                    .persistent()
-                    .get(&DataKey::Venue(leg.venue_id))
-                    .ok_or(RouterError::VenueNotFound)?;
-                carry_client.transfer(&env.current_contract_address(), &venue, &leg_in);
-                let received = Self::invoke_venue(
+                let received = Self::swap_leg(
                     &env,
-                    &venue,
-                    &carry_token,
+                    leg.venue_id,
+                    &carry_client,
                     &hop.token_out,
                     leg_in,
                     leg.min_amount_out,
                     &leg.data,
-                );
-                if received < leg.min_amount_out {
-                    return Err(RouterError::InsufficientOutput);
-                }
+                )?;
                 hop_out += received;
             }
             carry_token = hop.token_out.clone();
@@ -510,6 +511,7 @@ impl Router {
         estimated_out: i128,
     ) -> Result<i128, RouterError> {
         user.require_auth();
+        Self::bump_instance_ttl(env);
 
         if total_amount_in <= 0 || min_total_out <= 0 {
             return Err(RouterError::InvalidAmount);
@@ -620,14 +622,20 @@ impl Router {
     /// 3. Deducts the protocol fee, enforces net proceeds >= min_out,
     ///    and pays the maker.
     ///
-    /// Anyone may call this — a caller gains nothing (proceeds always go to
-    /// the maker) and a bad route simply reverts, leaving the order claimable
-    /// again... (revert restores the order's Open state too).
+    /// Anyone may call this, including another contract. Proceeds always
+    /// go to the maker and a bad route reverts whole (the order returns to
+    /// Open). What a hostile caller CAN do is move a venue's price, route
+    /// the order, and move it back in the same invocation, keeping the gap
+    /// between the market and the floor. The floor (`min_out`, computed by
+    /// SwapBook) is therefore the bound that matters: the maker's own
+    /// price, raised to oracle fair value minus a band wherever SwapBook
+    /// holds a fresh oracle price for the pair.
     pub fn route_expired_order(
         env: Env,
         order_id: u64,
         segments: Vec<RouteSegment>,
     ) -> Result<i128, RouterError> {
+        Self::bump_instance_ttl(&env);
         let swap_book: Address = env
             .storage()
             .instance()
@@ -717,8 +725,7 @@ impl Router {
         Ok(())
     }
 
-    /// Execute each leg: push token_in to the adapter, invoke its `swap`,
-    /// sum the outputs the adapters push back.
+    /// Execute each leg and sum what actually arrived (see swap_leg).
     fn execute_segments(
         env: &Env,
         token_in: &Address,
@@ -731,37 +738,78 @@ impl Router {
         for i in 0..segments.len() {
             let seg = segments.get(i).unwrap();
 
-            let venue_contract: Address = env
-                .storage()
-                .persistent()
-                .get(&DataKey::Venue(seg.venue_id))
-                .ok_or(RouterError::VenueNotFound)?;
-
-            // Push this leg's input to the adapter (invoker auth — we are
-            // the direct invoker of the token contract).
-            token_in_client.transfer(
-                &env.current_contract_address(),
-                &venue_contract,
-                &seg.amount_in,
-            );
-
-            let amount_received = Self::invoke_venue(
+            let amount_received = Self::swap_leg(
                 env,
-                &venue_contract,
-                token_in,
+                seg.venue_id,
+                &token_in_client,
                 token_out,
                 seg.amount_in,
                 seg.min_amount_out,
                 &seg.data,
-            );
-
-            if amount_received < seg.min_amount_out {
-                return Err(RouterError::InsufficientOutput);
-            }
+            )?;
             total_out += amount_received;
         }
 
         Ok(total_out)
+    }
+
+    /// One leg, end to end: push the input to the adapter, call it, and
+    /// return what ARRIVED — this contract's token_out balance change, not
+    /// the number the adapter returns. A venue that reports output it did
+    /// not deliver therefore fails the leg's minimum instead of being
+    /// paid from whatever else this contract holds mid-route.
+    fn swap_leg(
+        env: &Env,
+        venue_id: u32,
+        token_in_client: &token::Client,
+        token_out: &Address,
+        amount_in: i128,
+        min_amount_out: i128,
+        data: &Bytes,
+    ) -> Result<i128, RouterError> {
+        let venue_key = DataKey::Venue(venue_id);
+        let venue: Address = env
+            .storage()
+            .persistent()
+            .get(&venue_key)
+            .ok_or(RouterError::VenueNotFound)?;
+        env.storage()
+            .persistent()
+            .extend_ttl(&venue_key, TTL_THRESHOLD, TTL_EXTEND_TO);
+
+        let me = env.current_contract_address();
+        let token_out_client = token::Client::new(env, token_out);
+        let before = token_out_client.balance(&me);
+
+        // Push this leg's input to the adapter (invoker auth — we are the
+        // direct invoker of the token contract).
+        token_in_client.transfer(&me, &venue, &amount_in);
+        let _reported = Self::invoke_venue(
+            env,
+            &venue,
+            &token_in_client.address,
+            token_out,
+            amount_in,
+            min_amount_out,
+            data,
+        );
+
+        let after = token_out_client.balance(&me);
+        if after < before {
+            return Err(RouterError::VenueMisbehaved);
+        }
+        let received = after - before;
+        if received < min_amount_out {
+            return Err(RouterError::InsufficientOutput);
+        }
+        Ok(received)
+    }
+
+    /// Keep the instance (admin, fee settings, venue list) alive.
+    fn bump_instance_ttl(env: &Env) {
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
     }
 
     /// Call a venue adapter for one leg (input already pushed to it).

@@ -190,8 +190,8 @@ fn p2p_lifecycle_fees_accrue_in_real_vault_and_withdraw() {
     // Fill the remainder — gross of fee, so the maker nets the pro-rata floor
     let rest = amount - bought;
     let pay2 = gross_for(rest);
-    assert!(book.try_fill_order(&w.taker, &order_id, &rest).is_err());
-    book.fill_order(&w.taker, &order_id, &pay2);
+    assert!(book.try_fill_order(&w.taker, &order_id, &book.get_order(&order_id).amount_in_remaining, &rest).is_err());
+    book.fill_order(&w.taker, &order_id, &book.get_order(&order_id).amount_in_remaining, &pay2);
     let fee2 = fee_ceil(pay2, 5);
     assert_eq!(vault.get_balance(&w.token_b), fee1 + fee2);
     assert_eq!(token_b.balance(&w.maker), bought + pay2 - fee2);
@@ -434,10 +434,10 @@ fn oracle_guarded_pricing_end_to_end() {
     let min_pay = gross_for((fair * 9_900 + 10_000 - 1) / 10_000);
     // Underpayment bounces
     assert!(book
-        .try_fill_order(&w.taker, &order_id, &(min_pay - 1))
+        .try_fill_order(&w.taker, &order_id, &book.get_order(&order_id).amount_in_remaining, &(min_pay - 1))
         .is_err());
     // Exactly the floor clears
-    book.fill_order(&w.taker, &order_id, &min_pay);
+    book.fill_order(&w.taker, &order_id, &book.get_order(&order_id).amount_in_remaining, &min_pay);
 
     // Staleness: a second oracle order can't fill on an ~83-min-old price
     let order2 = book.place_order(
@@ -445,7 +445,7 @@ fn oracle_guarded_pricing_end_to_end() {
         &amount, &0i128, &20_000u32,
         &1u32, &100u32, &0u32, &soroban_sdk::vec![&w.env]);
     advance_to(&w.env, START_LEDGER + 1_001); // past ORACLE_STALE_LEDGERS
-    assert!(book.try_fill_order(&w.taker, &order2, &min_pay).is_err());
+    assert!(book.try_fill_order(&w.taker, &order2, &book.get_order(&order2).amount_in_remaining, &min_pay).is_err());
 }
 
 // ─── 6. Multi-venue split route with fee on the total ───
@@ -557,13 +557,13 @@ fn liquidity_wallets_excluded_from_crossing_each_other() {
 
     // The sibling wallet cannot cross — the market cannot wash itself
     let pay = gross_for(10_000_0000000);
-    assert!(book.try_fill_order(&lp_b, &ask, &pay).is_err());
+    assert!(book.try_fill_order(&lp_b, &ask, &book.get_order(&ask).amount_in_remaining, &pay).is_err());
     assert!(book
         .try_partial_fill(&lp_b, &ask, &1_0000000, &gross_for(1_0000000))
         .is_err());
 
     // An organic taker fills normally, fee lands in the real vault
-    book.fill_order(&w.taker, &ask, &pay);
+    book.fill_order(&w.taker, &ask, &book.get_order(&ask).amount_in_remaining, &pay);
     let fee = fee_ceil(pay, 5);
     assert_eq!(
         FeeVaultClient::new(&w.env, &w.vault_id).get_balance(&w.token_b),
@@ -618,7 +618,7 @@ fn match_and_place_settles_fills_and_escrow_in_one_invocation() {
     let order = book.get_order(&new_id);
     assert_eq!(order.amount_in_remaining, 1_000_0000000 - pay);
     let pay2 = gross_for(600_0000000);
-    book.fill_order(&w.taker, &new_id, &pay2);
+    book.fill_order(&w.taker, &new_id, &book.get_order(&new_id).amount_in_remaining, &pay2);
     assert_eq!(book.get_order(&new_id).amount_in_remaining, 0);
     assert_eq!(vault.get_balance(&w.token_b), fee_ceil(pay2, 5));
 }

@@ -616,7 +616,7 @@
               "key": {
                 "vec": [
                   {
-                    "symbol": "Used"
+                    "symbol": "Cancelled"
                   },
                   {
                     "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M"
@@ -626,7 +626,7 @@
                   }
                 ]
               },
-              "durability": "temporary",
+              "durability": "persistent",
               "val": {
                 "bool": true
               }
@@ -634,7 +634,7 @@
           },
           "ext": "v0"
         },
-        "live_until": 121961
+        "live_until": 519400
       },
       {
         "entry": {
