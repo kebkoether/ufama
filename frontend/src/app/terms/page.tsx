@@ -69,6 +69,7 @@ const SECTIONS: Section[] = [
           ['TWAP (time-weighted execution)', '10 bps', '10 bps'],
         ],
       },
+      'Price improvement on instant swaps. An instant swap is quoted before you sign. If it then executes at a better price than that quote, the router contract keeps a share of the improvement for the Protocol and you receive the rest. At the revision date of these Terms that share is 25% of the improvement; it can be changed on-chain by the contract administrator and is capped at 50% in the contract code. The share is taken only from output above the quoted amount. It never reduces what you receive below the quote, and you never receive less than the minimum-received amount set by your slippage tolerance. The share in force is shown in the quote panel before you sign.',
       'These fees are separate from (a) network fees paid to Stellar validators, (b) fees charged by external venues your route passes through, and (c) any partner fee that an application integrating our API adds for its own users, which that application must disclose and which is shown in the quote. Fees are non-refundable once a transaction is confirmed.',
     ],
   },

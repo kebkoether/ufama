@@ -25,6 +25,18 @@ const REFLECTOR_EXTERNAL =
 const REFLECTOR_DECIMALS = 14;
 const TTL_MS = 120_000;
 
+/**
+ * Feed age past which the oracle reference is flagged stale, per source.
+ * Reflector refreshes the majors every ~5 minutes, so half an hour means
+ * it has stopped. RedStone's RWA feeds push on a deviation or a 12–24 h
+ * heartbeat; 90,000 s is the maximum age the on-chain registration
+ * accepts for them (scripts/register-rwa-feeds.sh).
+ */
+export const ORACLE_STALE_AFTER_S: Record<UsdQuote['source'], number> = {
+  reflector: parseInt(process.env.ORACLE_STALE_REFLECTOR_S ?? '1800'),
+  redstone: parseInt(process.env.ORACLE_STALE_REDSTONE_S ?? '90000'),
+};
+
 /** Symbols whose Reflector feed name differs from our display symbol. */
 const REFLECTOR_ALIASES: Record<string, string> = {
   USDT0: 'USDT', // bridged Tether — USDT is its fair-value feed
@@ -33,12 +45,53 @@ const REFLECTOR_ALIASES: Record<string, string> = {
  *  deviation-push feeds for these can sit hours old between heartbeats. */
 const REFLECTOR_FIRST = new Set(['XLM', 'USDC', 'EURC', 'USDT0', 'USDT', 'BTC', 'ETH']);
 
+export interface VsOracleOpts {
+  tokenInSac: string;
+  tokenOutSac: string;
+  symbolIn: string;
+  symbolOut: string;
+  amountIn: bigint;
+  netAmountOut: bigint;
+  decimalsIn: number;
+  decimalsOut: number;
+}
+
 /** A USD reading with its provenance — the RFQ screen shows NAV age. */
 export interface UsdQuote {
   price: number;
   source: 'redstone' | 'reflector';
   /** Feed timestamp, seconds since epoch (ms feeds normalized). */
   timestamp: number;
+}
+
+/** One side of the oracle reference: which feed, and how old it is. */
+export interface OracleLeg {
+  source: UsdQuote['source'];
+  /** Seconds since the feed's own timestamp; null if the feed gave none. */
+  ageSeconds: number | null;
+  /** Older than ORACLE_STALE_AFTER_S for its source, or age unknown. */
+  stale: boolean;
+}
+
+/** The "vs oracle" cost figure together with where it came from. */
+export interface OracleReference {
+  /** Net output vs oracle fair value, bps (negative = better than fair). */
+  bps: number;
+  in: OracleLeg;
+  out: OracleLeg;
+  /** Age of the OLDER of the two feeds; null if either is unknown. */
+  ageSeconds: number | null;
+  /** Either feed is stale — the reference should be shown as unreliable. */
+  stale: boolean;
+}
+
+function oracleLeg(q: UsdQuote, nowMs: number): OracleLeg {
+  const ageSeconds = q.timestamp > 0 ? Math.max(0, Math.floor(nowMs / 1000) - q.timestamp) : null;
+  return {
+    source: q.source,
+    ageSeconds,
+    stale: ageSeconds === null || ageSeconds > ORACLE_STALE_AFTER_S[q.source],
+  };
 }
 
 export class FairValueService {
@@ -111,25 +164,37 @@ export class FairValueService {
    * net output lands, in bps (negative = better than fair). null when
    * either token lacks a feed.
    */
-  async vsOracleBps(opts: {
-    tokenInSac: string;
-    tokenOutSac: string;
-    symbolIn: string;
-    symbolOut: string;
-    amountIn: bigint;
-    netAmountOut: bigint;
-    decimalsIn: number;
-    decimalsOut: number;
-  }): Promise<number | null> {
-    const [pIn, pOut] = await Promise.all([
-      this.priceUsd(opts.tokenInSac, opts.symbolIn),
-      this.priceUsd(opts.tokenOutSac, opts.symbolOut),
+  async vsOracleBps(opts: VsOracleOpts): Promise<number | null> {
+    return (await this.vsOracle(opts))?.bps ?? null;
+  }
+
+  /**
+   * vsOracleBps with its provenance: the feed behind each side, how old
+   * each is, and whether either is stale. The figure is only as good as
+   * the reference — a deviation-push RWA feed can legitimately sit hours
+   * old — so callers that DISPLAY the cost should display this with it.
+   */
+  async vsOracle(opts: VsOracleOpts, nowMs: number = Date.now()): Promise<OracleReference | null> {
+    const [qIn, qOut] = await Promise.all([
+      this.quoteUsd(opts.tokenInSac, opts.symbolIn),
+      this.quoteUsd(opts.tokenOutSac, opts.symbolOut),
     ]);
-    if (!pIn || !pOut) return null;
+    if (!qIn || !qOut) return null;
     const inUnits = Number(opts.amountIn) / 10 ** opts.decimalsIn;
     const outUnits = Number(opts.netAmountOut) / 10 ** opts.decimalsOut;
-    const fairOut = (inUnits * pIn) / pOut;
+    const fairOut = (inUnits * qIn.price) / qOut.price;
     if (!(fairOut > 0)) return null;
-    return Math.round(((fairOut - outUnits) / fairOut) * 10000 * 10) / 10;
+    const legIn = oracleLeg(qIn, nowMs);
+    const legOut = oracleLeg(qOut, nowMs);
+    return {
+      bps: Math.round(((fairOut - outUnits) / fairOut) * 10000 * 10) / 10,
+      in: legIn,
+      out: legOut,
+      ageSeconds:
+        legIn.ageSeconds === null || legOut.ageSeconds === null
+          ? null
+          : Math.max(legIn.ageSeconds, legOut.ageSeconds),
+      stale: legIn.stale || legOut.stale,
+    };
   }
 }

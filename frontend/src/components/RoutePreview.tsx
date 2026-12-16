@@ -4,18 +4,18 @@ interface RouteSegment {
   venue: string;
   amountIn: string;
   expectedOut: string;
-  effectiveBps: number;
 }
 
 interface RoutePreviewProps {
   route: {
     segments: RouteSegment[];
     amountIn: string;
-    blendedBps: number;
     /** True price impact vs small-size spot rate (unit-safe) */
     priceImpactBps?: number;
     /** All-in cost vs oracle fair value (negative = better than fair) */
     vsOracleBps?: number | null;
+    /** Provenance of vsOracleBps (feed age / staleness) */
+    oracle?: { ageSeconds: number | null; stale: boolean };
     /** Symbols + decimals attached by SwapWidget for labeling amounts */
     tokenInSymbol?: string;
     tokenOutSymbol?: string;
@@ -342,7 +342,9 @@ export default function RoutePreview({ route }: RoutePreviewProps) {
           </div>
           {typeof route.vsOracleBps === 'number' && (
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '12px', color: '#8a92a3' }}>Total cost (vs oracle)</span>
+              <span style={{ fontSize: '12px', color: '#8a92a3' }}>
+                Total cost (vs oracle{route.oracle?.stale ? ', stale reference' : ''})
+              </span>
               <span
                 style={{
                   fontSize: '13px',

@@ -1039,8 +1039,8 @@ app.get('/api/quote', async (req, res) => {
     // Reflector). Raw unit-count bps mislead on non-pegged pairs and
     // price impact excludes venue fees — this is what the trade actually
     // cost. null (field omitted) when a token has no feed.
-    const vsOracleBps = await fairValue
-      .vsOracleBps({
+    const oracleRef = await fairValue
+      .vsOracle({
         tokenInSac: tokenIn,
         tokenOutSac: tokenOut,
         symbolIn: symbolForSac(tokenIn),
@@ -1051,6 +1051,18 @@ app.get('/api/quote', async (req, res) => {
         decimalsOut: decimalsForSac(tokenOut),
       })
       .catch(() => null);
+    const vsOracleBps = oracleRef?.bps ?? null;
+    // Provenance of that figure: the feed behind each side, the age of
+    // the older one, and whether either is past its staleness threshold.
+    // Omitted when there is no oracle reference at all.
+    const oracle = oracleRef
+      ? {
+          in: oracleRef.in,
+          out: oracleRef.out,
+          ageSeconds: oracleRef.ageSeconds,
+          stale: oracleRef.stale,
+        }
+      : undefined;
 
     if (multi && multiOut > directOut) {
       const label = pathLabel(multi.path);
@@ -1059,6 +1071,7 @@ app.get('/api/quote', async (req, res) => {
         tokenOut,
         amountIn: amountIn.toString(),
         vsOracleBps,
+        ...(oracle ? { oracle } : {}),
         // Disclosure: when execution beats this quote, the protocol keeps
         // surplusShareBps of the improvement — the user always receives at
         // least the quote. Absent (undefined) until the v1.2.1 Router.
@@ -1067,7 +1080,6 @@ app.get('/api/quote', async (req, res) => {
         netAmountOut: multiOut.toString(),
         protocolFee: '0',
         swapBookAmountOut: '0',
-        blendedBps: 0,
         ...impactFlags(sumHopImpact(multi.hops)),
         multiHop: {
           path: multi.path,
@@ -1096,7 +1108,6 @@ app.get('/api/quote', async (req, res) => {
             venueId: multi.hops[0].route.segments[0]?.venueId ?? 1,
             amountIn: amountIn.toString(),
             expectedOut: multiOut.toString(),
-            effectiveBps: 0,
           },
         ],
         instructions: [],
@@ -1110,12 +1121,12 @@ app.get('/api/quote', async (req, res) => {
       tokenOut: route.tokenOut,
       amountIn: route.totalAmountIn.toString(),
       vsOracleBps,
+      ...(oracle ? { oracle } : {}),
       ...(config.routerSurplus ? { surplusShareBps: config.surplusShareBps } : {}),
       expectedOut: route.totalExpectedOut.toString(),
       netAmountOut: route.netAmountOut.toString(),
       protocolFee: route.protocolFee.toString(),
       swapBookAmountOut: route.swapBookAmountOut.toString(),
-      blendedBps: route.blendedBps,
       ...impactFlags(route.priceImpactBps),
       segments: route.segments
         .filter((s) => s.amountIn > 0n)
@@ -1124,7 +1135,6 @@ app.get('/api/quote', async (req, res) => {
           venueId: s.venueId,
           amountIn: s.amountIn.toString(),
           expectedOut: s.expectedAmountOut.toString(),
-          effectiveBps: s.effectiveBps,
         })),
       instructions: route.instructions.map((i) => ({
         venueContractId: i.venueContractId,
@@ -1294,7 +1304,6 @@ app.post('/api/swap/build', async (req, res) => {
           totalAmountIn: amountIn.toString(),
           netAmountOut: blend.blendNet.toString(),
           minTotalOut: ((blend.blendNet * BigInt(10000 - slippage)) / 10000n).toString(),
-          blendedBps: Number(((amountIn - blend.blendNet) * 10000n) / amountIn),
           blendGain: blend.gain.toString(),
           segments: blend.mixed.segments
             .filter((s) => s.amountIn > 0n)
@@ -1318,7 +1327,6 @@ app.post('/api/swap/build', async (req, res) => {
           totalAmountIn: amountIn.toString(),
           netAmountOut: sdexOut.toString(),
           minTotalOut: ((sdexOut * BigInt(10000 - slippage)) / 10000n).toString(),
-          blendedBps: Number(((amountIn - sdexOut) * 10000n) / amountIn),
           segments: [{ venue: 'StellarDEX (classic)', venueId: 3, amountIn: amountIn.toString(), expectedOut: sdexOut.toString() }],
         },
       });
@@ -1410,7 +1418,6 @@ app.post('/api/swap/build', async (req, res) => {
             totalAmountIn: amountIn.toString(),
             netAmountOut: multi.netAmountOut.toString(),
             minTotalOut: finalMin.toString(),
-            blendedBps: 0,
             segments: [
               {
                 venue: `atomic path: ${label}`,
@@ -1494,7 +1501,6 @@ app.post('/api/swap/build', async (req, res) => {
           totalAmountIn: amountIn.toString(),
           netAmountOut: multi.netAmountOut.toString(),
           minTotalOut: lastHop.minOut.toString(),
-          blendedBps: 0,
           segments: [
             {
               venue: `multi-hop: ${label}`,
@@ -1544,7 +1550,6 @@ app.post('/api/swap/build', async (req, res) => {
         totalAmountIn: route.totalAmountIn.toString(),
         netAmountOut: route.netAmountOut.toString(),
         minTotalOut: minTotalOut.toString(),
-        blendedBps: route.blendedBps,
         segments: route.segments.map((s) => ({
           venue: s.venueName,
           venueId: s.venueId,
@@ -2721,6 +2726,9 @@ app.post('/v1/quote', v1Auth, async (req, res) => {
       minAmountOut: ((netOut * BigInt(10000 - slippage)) / 10000n).toString(),
       kind,
       ...(kind === 'soroban' && route ? impactFlags(route.priceImpactBps) : {}),
+      // Disclosure: on Router (soroban) routes the protocol keeps this
+      // share of any execution improvement above the quote.
+      ...(kind === 'soroban' && config.routerSurplus ? { surplusShareBps: config.surplusShareBps } : {}),
       segments:
         kind === 'classic'
           ? [{ venue: 'StellarDEX (classic)', amountIn: amount.toString(), expectedOut: sdexOut.toString() }]

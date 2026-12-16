@@ -23,7 +23,22 @@ export interface RouteSegment {
   venueId: number;
   amountIn: string;
   expectedOut: string;
-  effectiveBps: number;
+}
+
+export interface OracleLeg {
+  source: 'redstone' | 'reflector';
+  /** Seconds since the feed's own timestamp; null if the feed gave none. */
+  ageSeconds: number | null;
+  stale: boolean;
+}
+
+export interface OracleInfo {
+  in: OracleLeg;
+  out: OracleLeg;
+  /** Age of the older of the two feeds; null if either is unknown. */
+  ageSeconds: number | null;
+  /** Either feed is past its staleness threshold. */
+  stale: boolean;
 }
 
 export interface SwapInstruction {
@@ -40,11 +55,15 @@ export interface QuoteResponse {
   expectedOut: string;
   netAmountOut: string;
   protocolFee: string;
-  blendedBps: number;
   segments: RouteSegment[];
   instructions: SwapInstruction[];
   priceImpactBps?: number;
   vsOracleBps?: number | null;
+  /** Provenance of vsOracleBps: the feed behind each side and its age. */
+  oracle?: OracleInfo;
+  /** Share (bps) of any execution improvement ABOVE this quote that the
+   *  protocol keeps. Absent when the Router has no surplus share. */
+  surplusShareBps?: number;
   /** Server-side thresholds (PRICE_IMPACT_WARN_BPS / PRICE_IMPACT_MAX_BPS):
    *  warning = show a banner; blocked = the build endpoint will refuse. */
   priceImpactWarning?: boolean;

@@ -40,6 +40,13 @@ export interface IntegratorQuote {
   priceImpactBps?: number;
   priceImpactWarning?: boolean;
   priceImpactBlocked?: boolean;
+  /**
+   * Soroban (Router) routes only: the share, in bps, of any execution
+   * improvement ABOVE the quote that the protocol keeps (2500 = 25%).
+   * The flat protocol fee on these routes is 0; your user receives the
+   * rest of the improvement and never less than `minAmountOut`.
+   */
+  surplusShareBps?: number;
   segments: RouteSegment[];
 }
 

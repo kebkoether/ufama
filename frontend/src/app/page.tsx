@@ -84,14 +84,14 @@ export default function Home() {
               num: '1',
               title: 'Smart Routing',
               desc: 'Immediate execution. Orders are routed and split across SwapBook, Stellar DEX, Aqua, SushiSwap, Curve and AXIS for the best net price.',
-              fee: 'Venue fees only, no markup',
+              fee: 'No flat protocol fee. If a swap executes better than quoted, the protocol keeps a share of the improvement, shown in the quote.',
               feeColor: '#9aa3b2',
             },
             {
               num: '2',
               title: 'Atomic RFQ',
-              desc: 'Request firm quotes from makers, priced at net asset value for tokenized assets. Accepting a quote settles both legs in one transaction, with no escrow. If no maker responds, a standing order can be posted at NAV.',
-              fee: '0.5 bps protocol fee',
+              desc: 'Request firm quotes from makers. Each quote is priced relative to net asset value for tokenized assets and shows its distance from NAV. Accepting a quote settles both legs in one transaction, with no escrow. If no maker responds, a standing order can be posted at NAV.',
+              fee: '0.5 bps protocol fee, on top of the maker\'s price',
               feeColor: '#9aa3b2',
             },
           ].map((step) => (

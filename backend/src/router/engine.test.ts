@@ -258,3 +258,79 @@ describe('RoutingEngine venue ranking precision', () => {
     expect(route.totalExpectedOut).toBe(better(amount));
   });
 });
+
+describe('RoutingEngine price impact baseline (review Q1)', () => {
+  // Shallow pool so size visibly moves the price: 10k / 10k, 30 bps fee.
+  const shallow = cpmm(10_000n * ONE, 10_000n * ONE);
+  const rate = (x: bigint) => Number(shallow(x)) / Number(x);
+  const impactVs = (x: bigint, base: bigint) => (1 - rate(x) / rate(base)) * 10_000;
+
+  it('spot probe is one unit, or 1% of the trade when that is smaller', () => {
+    expect(RoutingEngine.spotProbeAmount(250n * ONE, 7)).toBe(ONE);
+    expect(RoutingEngine.spotProbeAmount(50n * ONE, 7)).toBe(ONE / 2n);
+    // 0.01 BTC at 8 decimals → 0.0001 BTC, not a 1 BTC probe
+    expect(RoutingEngine.spotProbeAmount(1_000_000n, 8)).toBe(10_000n);
+    expect(RoutingEngine.spotProbeAmount(50n, 7)).toBe(0n);
+  });
+
+  it('a trade of 100 units or less no longer reports zero impact', async () => {
+    const eng = engineWith(fakeVenue('Shallow', 1, shallow));
+    const amount = 100n * ONE;
+    const route = await eng.computeRoute(A, B, amount, 50);
+    // ~100 bps of real impact on this pool; the old baseline (the 100-unit
+    // probe itself) reported exactly 0.
+    expect(route.priceImpactBps).toBeGreaterThan(90);
+    expect(route.priceImpactBps).toBeCloseTo(impactVs(amount, ONE), 1);
+  });
+
+  it('measures against near-spot, not the 100-unit ladder level', async () => {
+    const eng = engineWith(fakeVenue('Shallow', 1, shallow));
+    const amount = 250n * ONE;
+    const route = await eng.computeRoute(A, B, amount, 50);
+    const vsSpot = impactVs(amount, ONE);
+    const vsHundred = impactVs(amount, 100n * ONE);
+    expect(vsSpot - vsHundred).toBeGreaterThan(90); // what the old figure hid
+    expect(route.priceImpactBps).toBeCloseTo(vsSpot, 1);
+  });
+
+  it('the probe never changes the allocation', async () => {
+    const amount = 250n * ONE;
+    const probed: bigint[][] = [];
+    const base = fakeVenue('Shallow', 1, shallow);
+    const spy: VenueAdapter = {
+      ...base,
+      async getDepthQuotes(i, o, amounts) {
+        probed.push([...amounts]);
+        return base.getDepthQuotes(i, o, amounts);
+      },
+    };
+    const route = await engineWith(spy).computeRoute(A, B, amount, 50);
+    // Ladder call + one separate single-amount probe call.
+    expect(probed).toHaveLength(2);
+    const ladder = probed.find((p) => p.length > 1)!;
+    expect(ladder).not.toContain(ONE);
+    expect(probed.find((p) => p.length === 1)).toEqual([ONE]);
+    expect(route.segments).toHaveLength(1);
+    expect(route.segments[0].amountIn).toBe(amount);
+    expect(route.totalExpectedOut).toBe(shallow(amount));
+  });
+
+  it('falls back to the ladder baseline when the probe fails', async () => {
+    // Venue cannot quote below 10 units (returns 0), and throws on a
+    // single-amount probe: impact must still be computed, never NaN.
+    const picky = (x: bigint) => (x < 10n * ONE ? 0n : shallow(x));
+    const base = fakeVenue('Picky', 1, picky);
+    const throwing: VenueAdapter = {
+      ...base,
+      async getDepthQuotes(i, o, amounts) {
+        if (amounts.length === 1 && amounts[0] < 10n * ONE) throw new Error('sim failed');
+        return base.getDepthQuotes(i, o, amounts);
+      },
+    };
+    const amount = 250n * ONE;
+    for (const v of [base, throwing]) {
+      const route = await engineWith(v).computeRoute(A, B, amount, 50);
+      expect(route.priceImpactBps).toBeCloseTo(impactVs(amount, 100n * ONE), 1);
+    }
+  });
+});

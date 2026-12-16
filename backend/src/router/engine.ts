@@ -97,6 +97,9 @@ interface Tranche {
 const FEE_NUMERATOR = BigInt(process.env.ROUTER_FEE_PER_100K ?? '0');
 const FEE_DENOMINATOR = 100_000n;
 
+/** Smallest spot-probe output (base units) trusted as an impact baseline. */
+const SPOT_PROBE_MIN_OUT = 10_000n;
+
 export class RoutingEngine {
   constructor(private registry: VenueRegistry) {}
 
@@ -162,17 +165,38 @@ export class RoutingEngine {
       depthLevels.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     }
 
-    const profiles = await Promise.all(
-      venues.map(async (adapter) => {
-        const quotes = await adapter.getDepthQuotes(
-          tokenIn,
-          tokenOut,
-          depthLevels
-        );
-        const tranches = this.buildTranches(adapter, quotes, depthLevels);
-        return { adapter, quotes, tranches } as VenueDepthProfile;
-      })
-    );
+    // Spot probe — the price-impact BASELINE only. The ladder's smallest
+    // level is 100 units (or the trade itself when smaller), so measuring
+    // impact against it hid everything the first 100 units cost and
+    // reported 0 for every trade of 100 units or less. Probe far below
+    // the trade instead: 1 unit, or 1% of the trade when that is smaller.
+    // It is quoted separately and never enters the ladder, so allocation
+    // and ranking are unchanged.
+    const spotProbe = RoutingEngine.spotProbeAmount(amountIn, decimals.in);
+
+    const [profiles, spotQuotes] = await Promise.all([
+      Promise.all(
+        venues.map(async (adapter) => {
+          const quotes = await adapter.getDepthQuotes(
+            tokenIn,
+            tokenOut,
+            depthLevels
+          );
+          const tranches = this.buildTranches(adapter, quotes, depthLevels);
+          return { adapter, quotes, tranches } as VenueDepthProfile;
+        })
+      ),
+      spotProbe > 0n
+        ? Promise.all(
+            venues.map((adapter) =>
+              adapter
+                .getDepthQuotes(tokenIn, tokenOut, [spotProbe])
+                .then((q) => q[0] ?? null)
+                .catch(() => null)
+            )
+          )
+        : Promise.resolve([] as Array<DepthQuote | null>),
+    ]);
 
     // 3. Greedy allocation: fill from cheapest marginal price
     let segments = this.greedyAllocate(profiles, amountIn, decimals);
@@ -257,10 +281,20 @@ export class RoutingEngine {
         ? Number(((inScaled - netAmountOut) * 10000n) / inScaled)
         : 0;
 
-    // True price impact: execution rate vs the best small-size rate any
-    // venue offers (the effective "spot"). Small residual noise from
-    // ladder interpolation is clamped at 0.
+    // True price impact: execution rate vs the best near-spot rate any
+    // venue offers. The baseline is the spot probe; the smallest ladder
+    // level stays in as a floor (a venue whose probe failed or rounded
+    // away must not make impact look smaller than the ladder alone
+    // shows). Small residual noise is clamped at 0.
     let spotRate = 0;
+    for (const q of spotQuotes) {
+      // Outputs under 10,000 base units carry >1 bp of rounding — too
+      // coarse to be a baseline.
+      if (q && q.amountOut >= SPOT_PROBE_MIN_OUT && q.amountIn > 0n) {
+        const r = Number(q.amountOut) / Number(q.amountIn);
+        if (r > spotRate) spotRate = r;
+      }
+    }
     for (const prof of profiles) {
       const q = prof.quotes[0];
       if (q && q.amountOut > 0n && q.amountIn > 0n) {
@@ -305,6 +339,17 @@ export class RoutingEngine {
       segments,
       instructions,
     };
+  }
+
+  /**
+   * Size of the price-impact baseline probe: one whole token, or 1% of
+   * the trade when that is smaller (a 0.01 BTC trade must not be
+   * measured against a 1 BTC probe). 0 = trade too small to probe below.
+   */
+  static spotProbeAmount(amountIn: bigint, decimalsIn: number): bigint {
+    const oneUnit = 10n ** BigInt(decimalsIn);
+    const onePercent = amountIn / 100n;
+    return oneUnit < onePercent ? oneUnit : onePercent;
   }
 
   /**
