@@ -4,6 +4,7 @@
  */
 
 import { Address, Keypair, authorizeEntry, xdr, Networks } from '@stellar/stellar-sdk';
+import { ExpectedQuote, VerifyLimits, verifyQuoteEntry } from './verify.js';
 
 export type SigningCallback = (preimage: xdr.HashIdPreimage) => Promise<Uint8Array>;
 
@@ -11,6 +12,34 @@ export const MAINNET_PASSPHRASE = Networks.PUBLIC;
 export const TESTNET_PASSPHRASE = Networks.TESTNET;
 
 /**
+ * Verify, then sign. Decodes the entry returned by `rfq.prepare`,
+ * checks it authorizes exactly `expected` on `rfqContractId` and
+ * nothing else (see `verifyQuoteEntry`), and only then signs it, valid
+ * until the expiry ledger INSIDE the verified entry. Throws
+ * `QuoteEntryMismatch` without signing if anything differs.
+ *
+ * This is the function makers should use. `rfqContractId` must come
+ * from your own configuration.
+ */
+export async function signVerifiedQuoteEntry(
+  authEntryXdr: string,
+  signer: Keypair | SigningCallback,
+  rfqContractId: string,
+  expected: ExpectedQuote,
+  limits: VerifyLimits = {},
+  networkPassphrase: string = MAINNET_PASSPHRASE
+): Promise<string> {
+  const { entry, quote } = verifyQuoteEntry(authEntryXdr, rfqContractId, expected, limits);
+  const signed = await authorizeEntry(entry, signer as any, quote.expiryLedger, networkPassphrase);
+  return signed.toXDR('base64');
+}
+
+/**
+ * LOW-LEVEL, UNCHECKED: signs whatever entry it is given. A signature
+ * authorizes everything the entry encodes, so never pass an entry from
+ * an API straight to this — use `signVerifiedQuoteEntry`, or call
+ * `verifyQuoteEntry` yourself first.
+ *
  * Sign the authorization entry returned by `rfq.prepare`, binding it to
  * exactly that quote until `expiryLedger`. Returns the signed entry as
  * base64 XDR, ready for `rfq.submitQuote`.
