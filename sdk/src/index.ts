@@ -1,6 +1,8 @@
 export { UfamaClient, PRODUCTION_URL } from './client.js';
 export type { UfamaClientOptions, FetchLike } from './client.js';
-export { signQuoteEntry, entrySigner, MAINNET_PASSPHRASE, TESTNET_PASSPHRASE } from './signing.js';
+export { signVerifiedQuoteEntry, signQuoteEntry, entrySigner, MAINNET_PASSPHRASE, TESTNET_PASSPHRASE } from './signing.js';
+export { verifyQuoteEntry, QuoteEntryMismatch, MAX_NAV_BAND_BPS } from './verify.js';
+export type { ExpectedQuote, DecodedQuote, VerifyLimits, VerifiedQuoteEntry } from './verify.js';
 export type { SigningCallback } from './signing.js';
 export { requestAndSettle, runMaker, priceAtNavMinus, acceptableQuotes } from './flows.js';
 export type { MakerOptions } from './flows.js';

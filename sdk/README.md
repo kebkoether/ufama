@@ -58,14 +58,26 @@ await runMaker({
   maker: signer.publicKey(),
   signer,                       // or a callback for an HSM / custody API
   networkPassphrase: MAINNET_PASSPHRASE,
+  rfqContractId: process.env.RFQ_CONTRACT_ID!,  // pinned in YOUR config, never read from the API
   price: (r) => priceAtNavMinus(r, 5),          // NAV − 5 bps, or null to skip
+  limits: { maxAmountOut: 50_000_0000000n },    // optional hard caps, base units
   maxNavDevBps: (r) => (r.reference.oracleOnChain ? 50 : 0),
   onQuoted: (r, q) => console.log('quoted', r.id, q.amountOut),
   onSkipped: (r, why) => console.log('skip', r.id, why),
 });
 ```
 
-What `runMaker` does per request: `rfq.prepare` (the API simulates the full settlement with your balances and returns the exact unsigned authorization entry) → `signQuoteEntry` with your key, bound to the quote's expiry ledger → `rfq.submitQuote` (the API verifies the signed entry against the live host before any taker sees it). Inventory is implicit: a request you cannot fund is refused at prepare and skipped.
+What `runMaker` does per request: `rfq.prepare` (the API simulates the full settlement with your balances and returns an unsigned authorization entry) → `verifyQuoteEntry` → sign with your key, bound to the expiry ledger inside the verified entry → `rfq.submitQuote` (the API verifies the signed entry against the live host before any taker sees it). Inventory is implicit: a request you cannot fund is refused at prepare and skipped.
+
+**The entry is verified before it is signed.** The API builds the entry, and a signature authorizes whatever it encodes, so `runMaker` decodes it and refuses (reporting a `QuoteEntryMismatch` through `onError`) unless all of these hold:
+
+- it targets `rfqContractId` and calls `settle_quote` with one argument;
+- the credentials and `quote.maker` are your wallet;
+- taker, token in, token out and amount in equal the request, amount out equals what `price()` returned, and the NAV band equals what `maxNavDevBps()` returned;
+- the only sub-invocation is `tokenOut.transfer(maker, taker, amountOut)`;
+- amounts are within `limits`, and — if you pass `latestLedger` and `maxTtlLedgers` — the quote expires within that window.
+
+What it does not do for you: the request itself (token addresses, amount, reference prices) comes from the API. Make `price()` decide on token **contract addresses**, not symbols, and bound the price with numbers of your own. If you build a custom flow, use `signVerifiedQuoteEntry`; the low-level `signQuoteEntry` signs whatever it is given.
 
 Issuers quoting their own asset at NAV + 0 use exactly this loop. If your treasury signs through an HSM, pass a `SigningCallback` that signs the 32-byte payload hash.
 
@@ -78,6 +90,7 @@ Issuers quoting their own asset at NAV + 0 use exactly this loop. If your treasu
 | `rfq.request(...)`, `rfq.get(id)`, `rfq.accept(id, quoteId)`, `rfq.cancel(id)`, `rfq.settled(id, hash)` | – | taker flow |
 | `submit(signedXdr)` | – | relay a signed transaction |
 | `rfq.open()`, `rfq.stream(onEvent)`, `rfq.prepare(id, …)`, `rfq.submitQuote(id, signedAuthXdr)` | maker key | maker flow |
+| `verifyQuoteEntry(entryXdr, rfqContractId, expected, limits?)`, `signVerifiedQuoteEntry(…)` | — | check a prepared entry against your own quote before signing |
 | `v1.tokens()`, `v1.quote(...)`, `v1.build(...)`, `v1.send(xdr)` | integrator key | instant swaps |
 
 Errors throw `UfamaApiError` with `status` and the API's `error` message. Amounts are base-unit strings; decimals come from `assets()` / `v1.tokens()` (7 for classic assets, 18 for deRWA tokens, 8 for SolvBTC).

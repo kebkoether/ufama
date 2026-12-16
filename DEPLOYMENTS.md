@@ -155,7 +155,11 @@ healthcheck), variables UFAMA_API_URL (the backend's public URL),
 RFQ_MAKER_KEY (one of RFQ_MAKER_KEYS), RFQ_MAKER_SECRET (the maker
 wallet's S… key — Railway's secret store, nowhere else),
 NETWORK_PASSPHRASE="Public Global Stellar Network ; September 2015",
-RFQ_SPREAD_BPS=5, RFQ_MAX_NOTIONAL=50000. One service per maker wallet.
+RFQ_SPREAD_BPS=5, RFQ_MAX_NOTIONAL=50000, plus the two the bot refuses
+to start without: RFQ_CONTRACT_ID (the RFQ settlement contract, pinned)
+and RFQ_PRICE_BOUNDS (pairs by token contract address with the most
+token_out per token_in the wallet will sign — see backend/.env.example).
+One service per maker wallet.
 
 TODO (admin tx, run by Klint): `bash scripts/register-rwa-feeds.sh`
 registers RedStone feeds for USTRY/CETES/TESOURO on the SwapBook so
@@ -169,7 +173,7 @@ until `set_sep40_feed` adds its RedStone feed.
 |---|---|---|
 | 1 ✅ | `bash scripts/rfq.sh deploy` | Builds `contracts/rfq`, deploys it wired to the live FeeVault and SwapBook v1.2 (NAV source), prints `RFQ_CONTRACT_ID`. Admin = mainnet-deployer (rotate with `transfer_admin`/`accept_admin` like the others). |
 | 2 | Railway: `RFQ_CONTRACT_ID=…`, `RFQ_MAKER_KEYS="SDF Liquidity:<key>,…"` then Deploy | Enables the RFQ tab (the frontend needs nothing); registers who may post quotes. The key label is the badge takers see. |
-| 3 | Run a maker: `UFAMA_API_URL=… RFQ_MAKER_KEY=… RFQ_MAKER_SECRET=… NETWORK_PASSPHRASE="Public Global Stellar Network ; September 2015" npm run maker` (backend dir) | Reference bot: quotes every request at NAV − `RFQ_SPREAD_BPS` (default 5) within `RFQ_MAX_NOTIONAL`, signs locally, posts. Run one per SDF liquidity wallet; pairs can be allowlisted with `RFQ_PAIRS=USDC>USTRY,…`. |
+| 3 | Run a maker: `UFAMA_API_URL=… RFQ_MAKER_KEY=… RFQ_MAKER_SECRET=… RFQ_CONTRACT_ID=… RFQ_PRICE_BOUNDS='[…]' NETWORK_PASSPHRASE="Public Global Stellar Network ; September 2015" npm run maker` (backend dir) | Reference bot: quotes every request at NAV − `RFQ_SPREAD_BPS` (default 5) within `RFQ_MAX_NOTIONAL` and the per-pair `RFQ_PRICE_BOUNDS` ceiling, verifies the authorization entry against its own numbers, signs locally, posts. Run one per SDF liquidity wallet; pairs can be allowlisted with `RFQ_PAIRS=USDC>USTRY,…`. |
 
 Issuer onboarding (Etherfuse etc.): give them a maker key; they run the
 same flow with their own key and quote their asset at NAV + 0. The

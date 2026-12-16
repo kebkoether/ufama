@@ -6,7 +6,8 @@
 
 import type { Keypair } from '@stellar/stellar-sdk';
 import { UfamaClient } from './client.js';
-import { signQuoteEntry, SigningCallback } from './signing.js';
+import { signVerifiedQuoteEntry, SigningCallback } from './signing.js';
+import { QuoteEntryMismatch } from './verify.js';
 import { RfqQuote, RfqRequest, UfamaApiError } from './types.js';
 
 /** Live quotes a taker can still act on, best first. */
@@ -59,13 +60,36 @@ export interface MakerOptions {
   signer: Keypair | SigningCallback;
   networkPassphrase: string;
   /**
+   * The RFQ settlement contract this wallet signs for. Pin it in YOUR
+   * configuration — do not read it from an API response. Entries that
+   * target any other contract are refused.
+   */
+  rfqContractId: string;
+  /**
    * Price a request: return the amountOut (base units of tokenOut) you
    * will deliver, or null to skip. `request.reference` carries the
    * oracle NAV, issuer NAV, DEX route and book for the same amount.
+   *
+   * Everything in `request` comes from the API. Decide on the token
+   * CONTRACT ADDRESSES (`tokenIn`/`tokenOut`), not the symbols, and
+   * bound your price with numbers of your own: the entry check below
+   * guarantees you sign exactly what this returns, not that the
+   * reference it was derived from is honest.
    */
   price: (request: RfqRequest) => Promise<bigint | null> | bigint | null;
   /** On-chain NAV band to request (bps); 0 = none. Default 50 when the pair has a feed. */
   maxNavDevBps?: (request: RfqRequest) => number | undefined;
+  /** Hard caps checked against the entry before signing, base units. */
+  limits?: { maxAmountIn?: bigint; maxAmountOut?: bigint };
+  /**
+   * Latest ledger from a source you trust (your own RPC or Horizon),
+   * and the longest a quote may stay valid. When both are set, an
+   * entry whose `expiry_ledger` is past latest + maxTtlLedgers, or
+   * already expired, is refused. Without them the quote's lifetime is
+   * whatever the API chose.
+   */
+  latestLedger?: () => Promise<number>;
+  maxTtlLedgers?: number;
   onQuoted?: (request: RfqRequest, quote: RfqQuote) => void;
   onSkipped?: (request: RfqRequest, reason: string) => void;
   onError?: (err: unknown) => void;
@@ -76,8 +100,11 @@ export interface MakerOptions {
 
 /**
  * Permanent maker loop: subscribe to requests, price each one, ask the
- * API for the exact auth entry, sign it locally, post it. Reconnects
- * with backoff until `signal` aborts.
+ * API for the auth entry, VERIFY it (pinned contract, settle_quote,
+ * every quote field equal to what `price` returned, exactly one
+ * delivery transfer, your caps), sign it locally, post it. An entry
+ * that fails verification is never signed and is reported through
+ * `onError`. Reconnects with backoff until `signal` aborts.
  */
 export async function runMaker(o: MakerOptions): Promise<void> {
   const seen = new Set<string>();
@@ -92,16 +119,39 @@ export async function runMaker(o: MakerOptions): Promise<void> {
         o.onSkipped?.(r, 'price() returned null');
         return;
       }
+      const band = o.maxNavDevBps?.(r);
       const prep = await o.client.rfq.prepare(r.id, {
         maker: o.maker,
         amountOut: out.toString(),
-        maxNavDevBps: o.maxNavDevBps?.(r),
+        maxNavDevBps: band,
       });
-      const signed = await signQuoteEntry(prep.authEntryXdr, o.signer, prep.quote.expiryLedger, o.networkPassphrase);
+      const latest = o.latestLedger && o.maxTtlLedgers !== undefined ? await o.latestLedger() : undefined;
+      const signed = await signVerifiedQuoteEntry(
+        prep.authEntryXdr,
+        o.signer,
+        o.rfqContractId,
+        {
+          maker: o.maker,
+          taker: r.taker,
+          tokenIn: r.tokenIn,
+          tokenOut: r.tokenOut,
+          amountIn: BigInt(r.amountIn),
+          amountOut: out,
+          maxNavDevBps: band,
+        },
+        {
+          maxAmountIn: o.limits?.maxAmountIn,
+          maxAmountOut: o.limits?.maxAmountOut,
+          minExpiryLedger: latest !== undefined ? latest + 1 : undefined,
+          maxExpiryLedger: latest !== undefined ? latest + o.maxTtlLedgers! : undefined,
+        },
+        o.networkPassphrase
+      );
       const q = await o.client.rfq.submitQuote(r.id, signed);
       o.onQuoted?.(r, q);
     } catch (err) {
-      if (err instanceof UfamaApiError && err.status < 500) o.onSkipped?.(r, err.message);
+      if (err instanceof QuoteEntryMismatch) o.onError?.(err);
+      else if (err instanceof UfamaApiError && err.status < 500) o.onSkipped?.(r, err.message);
       else o.onError?.(err);
     }
   };

@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { Keypair, Networks, StrKey, authorizeInvocation, xdr, Address } from '@stellar/stellar-sdk';
+import { Keypair, Networks, StrKey, authorizeInvocation, nativeToScVal, xdr, Address } from '@stellar/stellar-sdk';
 import { UfamaClient } from './client.js';
 import { signQuoteEntry, entrySigner } from './signing.js';
 import { priceAtNavMinus, acceptableQuotes, runMaker } from './flows.js';
+import { QuoteEntryMismatch } from './verify.js';
 import { toFrame, parseSse } from './sse.js';
 import type { RfqRequest } from './types.js';
 
@@ -182,25 +183,53 @@ describe('flows', () => {
     expect(ranked.map((x) => x.id)).toEqual(['b', 'c', 'a']);
   });
 
-  it('runMaker prices, prepares, signs locally and posts; skips what it cannot price', async () => {
-    const maker = Keypair.random();
-    const req = sampleRequest();
-    const unsignedEntry = new xdr.SorobanAuthorizationEntry({
+  /** Build the unsigned entry the API would return for a request + price. */
+  function apiEntry(makerAddr: string, req: RfqRequest, amountOut: bigint, over: { amountOut?: bigint; contract?: string } = {}) {
+    const e = (k: string, v: xdr.ScVal) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: v });
+    const out = over.amountOut ?? amountOut;
+    const quote = xdr.ScVal.scvMap([
+      e('amount_in', nativeToScVal(BigInt(req.amountIn), { type: 'i128' })),
+      e('amount_out', nativeToScVal(out, { type: 'i128' })),
+      e('expiry_ledger', nativeToScVal(500, { type: 'u32' })),
+      e('maker', new Address(makerAddr).toScVal()),
+      e('max_nav_dev_bps', nativeToScVal(50, { type: 'u32' })),
+      e('nonce', nativeToScVal(5n, { type: 'u64' })),
+      e('taker', new Address(req.taker).toScVal()),
+      e('token_in', new Address(req.tokenIn).toScVal()),
+      e('token_out', new Address(req.tokenOut).toScVal()),
+    ]);
+    const fn = (contract: string, name: string, args: xdr.ScVal[], subs: xdr.SorobanAuthorizedInvocation[] = []) =>
+      new xdr.SorobanAuthorizedInvocation({
+        function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+          new xdr.InvokeContractArgs({ contractAddress: new Address(contract).toScAddress(), functionName: name, args })
+        ),
+        subInvocations: subs,
+      });
+    return new xdr.SorobanAuthorizationEntry({
       credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(
         new xdr.SorobanAddressCredentials({
-          address: new Address(maker.publicKey()).toScAddress(),
+          address: new Address(makerAddr).toScAddress(),
           nonce: xdr.Int64.fromString('5') as any,
           signatureExpirationLedger: 0,
           signature: xdr.ScVal.scvVoid(),
         })
       ),
-      rootInvocation: new xdr.SorobanAuthorizedInvocation({
-        function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
-          new xdr.InvokeContractArgs({ contractAddress: new Address(RFQ).toScAddress(), functionName: 'settle_quote', args: [] })
-        ),
-        subInvocations: [],
-      }),
+      rootInvocation: fn(over.contract ?? RFQ, 'settle_quote', [quote], [
+        fn(req.tokenOut, 'transfer', [new Address(makerAddr).toScVal(), new Address(req.taker).toScVal(), nativeToScVal(out, { type: 'i128' })]),
+      ]),
     }).toXDR('base64');
+  }
+
+  const realRequest = () =>
+    sampleRequest({
+      taker: Keypair.random().publicKey(),
+      tokenIn: StrKey.encodeContract(Buffer.alloc(32, 1)),
+      tokenOut: StrKey.encodeContract(Buffer.alloc(32, 2)),
+    });
+
+  async function drive(entryFor: (maker: string, req: RfqRequest) => string) {
+    const maker = Keypair.random();
+    const req = realRequest();
     const posted: any[] = [];
     const ctl = new AbortController();
     const { f } = fakeFetch((url, init) => {
@@ -210,9 +239,9 @@ describe('flows', () => {
         };
       }
       if (url.endsWith('/prepare')) {
-        const body = JSON.parse(String(init!.body));
-        posted.push({ prepare: body });
-        return { body: { quote: { expiryLedger: 500, nonce: '5' }, authEntryXdr: unsignedEntry, check: {} } };
+        posted.push({ prepare: JSON.parse(String(init!.body)) });
+        // The API also REPORTS an expiry; the maker must not use it.
+        return { body: { quote: { expiryLedger: 999_999, nonce: '5' }, authEntryXdr: entryFor(maker.publicKey(), req), check: {} } };
       }
       if (url.endsWith('/quote')) {
         posted.push({ quote: JSON.parse(String(init!.body)) });
@@ -223,25 +252,53 @@ describe('flows', () => {
     const client = new UfamaClient({ baseUrl: 'https://x.test', apiKey: 'k', fetch: f });
     const quoted: string[] = [];
     const skipped: string[] = [];
-    const loop = runMaker({
+    const errors: unknown[] = [];
+    await runMaker({
       client,
       maker: maker.publicKey(),
       signer: maker,
       networkPassphrase: Networks.TESTNET,
+      rfqContractId: RFQ,
       price: (r) => priceAtNavMinus(r, 5),
+      maxNavDevBps: () => 50,
+      limits: { maxAmountOut: 1_000_000_000n },
+      latestLedger: async () => 450,
+      maxTtlLedgers: 100,
       onQuoted: (r, q) => {
         quoted.push(`${r.id}:${q.id}`);
         ctl.abort();
       },
       onSkipped: (r, why) => skipped.push(`${r.id}:${why}`),
+      onError: (e) => {
+        errors.push(e);
+        ctl.abort();
+      },
       signal: ctl.signal,
       backoffMs: { min: 1, max: 2 },
     });
-    await loop;
+    return { maker, posted, quoted, skipped, errors };
+  }
+
+  it('runMaker prices, prepares, verifies, signs locally and posts; skips what it cannot price', async () => {
+    const { maker, posted, quoted, skipped, errors } = await drive((m, r) => apiEntry(m, r, 927536000n));
+    expect(errors).toEqual([]);
     expect(quoted).toEqual(['rfq_1:q_1']);
     expect(skipped).toEqual(['rfq_skip:price() returned null']);
-    expect(posted[0].prepare).toEqual({ maker: maker.publicKey(), amountOut: '927536000' });
+    expect(posted[0].prepare).toEqual({ maker: maker.publicKey(), amountOut: '927536000', maxNavDevBps: 50 });
     const signed = xdr.SorobanAuthorizationEntry.fromXDR(posted[1].quote.signedAuthXdr, 'base64');
+    // Signed until the expiry INSIDE the verified entry (500), not the 999_999 the API reported.
     expect(Number(((signed.credentials as any).address as any).signatureExpirationLedger)).toBe(500);
+  });
+
+  it('runMaker never signs an entry that differs from what it priced', async () => {
+    for (const tamper of [
+      (m: string, r: RfqRequest) => apiEntry(m, r, 927536000n, { amountOut: 9_275_360_000n }),
+      (m: string, r: RfqRequest) => apiEntry(m, r, 927536000n, { contract: StrKey.encodeContract(Buffer.alloc(32, 9)) }),
+    ]) {
+      const { posted, quoted, errors } = await drive(tamper);
+      expect(quoted).toEqual([]);
+      expect(posted.some((p) => p.quote)).toBe(false);
+      expect(errors[0]).toBeInstanceOf(QuoteEntryMismatch);
+    }
   });
 });
