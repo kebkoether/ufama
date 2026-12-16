@@ -9,7 +9,9 @@ Swap protocol on Stellar (Soroban), three execution styles in one UI:
   curve per venue and splits big orders at the exact crossover points;
   when blending the SDEX book with AMMs beats any single route by more
   than the fee-aware gate, it automatically returns a two-transaction
-  split plan (each leg min-out protected). Protocol fee: 0.5 bps.
+  split plan (each leg min-out protected). Flat protocol fee: 0 (capped at
+  0.5 bps); the Router keeps a share (25%, capped at 50%) of any execution
+  improvement above the quote.
 - **RFQ** — request firm quotes; registered makers (liquidity desks,
   issuers quoting their own RWAs at NAV) answer in seconds by pre-signing
   one Soroban authorization entry each. Accept one and both legs settle
@@ -96,8 +98,11 @@ Proceeds stream to the maker every slice (net of the fee). The keeper
 tracks the pro-rata line mid-flight and enters an end-game mode near the
 window close so orders complete in full (verified live: 100% fill).
 Cancel refunds the remainder instantly; anyone can `expire_twap` a lapsed
-order. A malfunctioning keeper can only slow execution down — never fill
-at a worse price. v2 roadmap: volume-adaptive slice sizing and
+order. Slices are permissionless: no slice settles below the maker's
+limit, and where the SwapBook has a fresh oracle price a slice must also
+clear oracle fair value minus a band, so a hostile keeper cannot push
+execution down to a limit set far below the market. On pairs with no
+oracle price the limit is the only bound — set it close to market. v2 roadmap: volume-adaptive slice sizing and
 P2P-book-first fills.
 
 ## Development
@@ -148,7 +153,11 @@ Deploy to testnet: `./scripts/deploy-testnet.sh`.
 
 ## Mainnet status — v1.2.1 live
 
-Everything on `main` is deployed. The live contract set (addresses in
+**`main` is ahead of mainnet.** The contract sources on `main` carry the
+December 2026 review fixes (see [audit/REMEDIATION.md](./audit/REMEDIATION.md))
+and are the version going to audit; they deploy as a fresh contract set
+after the audit. The addresses below are the previous, pre-review build,
+kept for testing only. The live contract set (addresses in
 [DEPLOYMENTS.md](./DEPLOYMENTS.md)): FeeVault, SwapBook v1.2, Router
 v1.2.1 (surplus share), TwapBook v1.2, Aqua + Sushi adapters v1.2, the
 Curve adapter (deployed, **unarmed** until Curve's factory lands on

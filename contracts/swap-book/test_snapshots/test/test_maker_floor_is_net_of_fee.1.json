@@ -203,6 +203,8 @@
     ],
     [],
     [],
+    [],
+    [],
     [
       [
         "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
@@ -217,6 +219,9 @@
                 },
                 {
                   "u64": "1"
+                },
+                {
+                  "i128": "10000000000"
                 },
                 {
                   "i128": "10000500026"
@@ -358,6 +363,8 @@
       ]
     ],
     [],
+    [],
+    [],
     [
       [
         "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
@@ -372,6 +379,9 @@
                 },
                 {
                   "u64": "2"
+                },
+                {
+                  "i128": "10000000000"
                 },
                 {
                   "i128": "10000000000"

@@ -446,3 +446,25 @@ fn maker_auth_entry_is_bound_to_the_exact_quote() {
     assert_eq!(c.client.settle_quote(&q), fee);
     assert_eq!(bal(&c, &c.bond, &c.taker), 100 * ONE);
 }
+
+/// Review finding C8: a cancel must outlive ANY quote carrying that
+/// nonce, including one signed with an expiry so far out that it only
+/// becomes settlable after the old temporary record would have lapsed.
+#[test]
+fn cancelled_nonce_never_becomes_settlable_again() {
+    let c = setup();
+    let start = c.env.ledger().sequence();
+    let mut q = quote(&c, 1_050 * ONE, 100 * ONE, 0);
+    q.nonce = 42;
+    q.expiry_ledger = start + 2 * MAX_QUOTE_TTL_LEDGERS;
+    c.client.cancel_nonce(&c.maker, &42);
+
+    // Jump to where the quote's expiry is within range and the old
+    // USED_TTL_LEDGERS record would have expired.
+    c.env
+        .ledger()
+        .with_mut(|li| li.sequence_number = start + USED_TTL_LEDGERS + 10);
+    assert!(q.expiry_ledger - c.env.ledger().sequence() <= MAX_QUOTE_TTL_LEDGERS);
+    assert!(c.client.is_used(&c.maker, &42));
+    assert_eq!(c.client.try_settle_quote(&q), Err(Ok(RfqError::AlreadyUsed)));
+}

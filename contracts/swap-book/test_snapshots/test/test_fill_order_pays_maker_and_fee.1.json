@@ -201,6 +201,7 @@
         }
       ]
     ],
+    [],
     [
       [
         "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
@@ -215,6 +216,9 @@
                 },
                 {
                   "u64": "1"
+                },
+                {
+                  "i128": "100000000000"
                 },
                 {
                   "i128": "100000000000"
