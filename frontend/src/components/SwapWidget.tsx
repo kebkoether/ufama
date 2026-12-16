@@ -88,6 +88,25 @@ const HORIZON_URL = (process.env.NEXT_PUBLIC_NETWORK_PASSPHRASE ?? '').startsWit
   ? 'https://horizon.stellar.org'
   : 'https://horizon-testnet.stellar.org';
 
+const ORACLE_NAMES: Record<string, string> = { redstone: 'RedStone', reflector: 'Reflector' };
+
+function formatAge(seconds: number): string {
+  if (seconds < 90) return `${Math.round(seconds)}s`;
+  if (seconds < 90 * 60) return `${Math.round(seconds / 60)} min`;
+  return `${Math.round(seconds / 3600)} h`;
+}
+
+/** "Reflector + RedStone · 14 h old" — source and age of the fair-value
+ *  reference, flagged when either feed is past its staleness threshold. */
+function describeOracle(
+  oracle?: { in: { source: string }; out: { source: string }; ageSeconds: number | null; stale: boolean }
+): { text: string; stale: boolean } | null {
+  if (!oracle) return null;
+  const names = [...new Set([oracle.in.source, oracle.out.source])].map((s) => ORACLE_NAMES[s] ?? s);
+  const age = oracle.ageSeconds === null ? 'age unknown' : `${formatAge(oracle.ageSeconds)} old`;
+  return { text: `${names.join(' + ')} · ${age}${oracle.stale ? ' · stale' : ''}`, stale: oracle.stale };
+}
+
 function formatBalance(raw: string): string {
   const v = parseFloat(raw);
   if (!Number.isFinite(v)) return '--';
@@ -1229,8 +1248,8 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
         }}
       >
         {([
-          { key: 'instant' as const, label: 'Smart Routing', desc: 'Fills now via DEXs · venue fees only' },
-          { key: 'p2p' as const, label: 'Atomic RFQ', desc: 'Firm quotes at NAV · 0.5 bps' },
+          { key: 'instant' as const, label: 'Smart Routing', desc: 'Fills now via DEXs · no flat protocol fee' },
+          { key: 'p2p' as const, label: 'Atomic RFQ', desc: 'Firm quotes vs NAV · 0.5 bps fee' },
           { key: 'twap' as const, label: 'TWAP', desc: 'Spread over time · keeper-run' },
         ]).map((tab) => (
           <button
@@ -1802,7 +1821,22 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
               const vsOracle =
                 typeof quote.vsOracleBps === 'number' ? quote.vsOracleBps : null;
               const totalBps = vsOracle ?? impactBps + feeBps;
-              const costUnits = (Math.abs(totalBps) / 10000) * fromBaseUnits(String(outAmt), decimalsOf(tokenOut));
+              // The bps are relative to the FAIR amount, not the amount
+              // received: fair = received / (1 − bps/10⁴), so the shortfall
+              // in tokens is received × bps / (10⁴ − bps). (Multiplying the
+              // bps by the received amount understated it.)
+              const receivedUnits = fromBaseUnits(String(outAmt), decimalsOf(tokenOut));
+              const costUnits =
+                totalBps > 0 && totalBps < 10000 ? (receivedUnits * totalBps) / (10000 - totalBps) : 0;
+              // Where the fair-value reference came from and how old it is.
+              const oracleLine = describeOracle(quote.oracle);
+              // Router surplus share: the protocol's cut of any execution
+              // improvement ABOVE this quote (never of the quote itself).
+              const surplusPct =
+                typeof quote.surplusShareBps === 'number' && quote.surplusShareBps > 0
+                  ? quote.surplusShareBps / 100
+                  : 0;
+              const pctStr = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
               const isUsdStable = ['USDC', 'PYUSD', 'USDT0', 'USDY'].includes(tokenOut);
               const suffix = vsOracle !== null ? ' vs fair value' : '';
               const costStr =
@@ -1817,9 +1851,22 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                   label: 'Our fee',
                   value: parseInt(quote.swapBookAmountOut ?? '0') > 0
                     ? `0.5 bps on P2P portion`
-                    : 'None — all via DEXs',
+                    : surplusPct > 0
+                    ? '0 bps flat — see price improvement'
+                    : '0 bps — venue fees only',
                   color: parseInt(quote.swapBookAmountOut ?? '0') > 0 ? '#22c55e' : '#9aa3b2',
                 },
+                ...(surplusPct > 0
+                  ? [
+                      {
+                        label: 'Price improvement',
+                        value: `You keep ${pctStr(100 - surplusPct)}% · protocol keeps ${pctStr(surplusPct)}%`,
+                        title:
+                          `If the swap executes better than this quote, the protocol keeps ${pctStr(surplusPct)}% of the improvement and you receive the rest. ` +
+                          'You never receive less than the minimum for your slippage setting.',
+                      },
+                    ]
+                  : []),
                 { label: 'Price impact', value: `~${impactBps.toFixed(1)} bps`, color: quote.priceImpactWarning ? '#ef4444' : '#eab308' },
                 {
                   label: vsOracle !== null ? 'Total cost (vs oracle)' : 'Total cost',
@@ -1827,9 +1874,21 @@ export default function SwapWidget({ onRouteComputed }: SwapWidgetProps) {
                   color: vsOracle !== null && vsOracle < 0 ? '#22c55e' : '#6366f1',
                   bold: true,
                 },
+                ...(vsOracle !== null && oracleLine
+                  ? [
+                      {
+                        label: 'Oracle reference',
+                        value: oracleLine.text,
+                        color: oracleLine.stale ? '#eab308' : '#8a92a3',
+                        title: oracleLine.stale
+                          ? 'The oracle price behind the total cost is old or has no timestamp, so that figure may be off.'
+                          : 'The on-chain price feeds the total cost is measured against, and the age of the older one.',
+                      },
+                    ]
+                  : []),
               ];
             })().map((row: any) => (
-              <div key={row.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
+              <div key={row.label} title={row.title} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '3px 0' }}>
                 <span style={{ fontSize: '13px', color: '#8a92a3' }}>{row.label}</span>
                 <span style={{ fontSize: '13px', color: row.color || '#9aa3b2', fontWeight: row.bold ? 600 : 400 }}>
                   {row.value}

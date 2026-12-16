@@ -7,7 +7,7 @@
  */
 
 /** ISO date of the current Terms + Privacy Notice revision. */
-export const TERMS_VERSION = '2026-11-02';
+export const TERMS_VERSION = '2026-12-16';
 
 /** Who runs the hosted interface. Fill in once an entity exists. */
 export const OPERATOR_NAME = 'the operator of ufama.trade';

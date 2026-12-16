@@ -72,6 +72,15 @@ venueVolume }`. Sort by `venueVolume` for a "top tokens" list.
 `amountOut` is net of protocol fee AND your partner fee. Quotes are
 indicative — build re-prices.
 
+**Protocol take on Soroban routes.** The flat protocol fee on routed swaps
+is 0. When a swap executes at a better price than the quote, the Router
+keeps a share of that improvement and the user receives the rest. The
+share is returned as `surplusShareBps` on `kind: "soroban"` quotes
+(currently 2500 = 25%; set on-chain by the admin, capped at 50% in the
+contract). It is taken only from output above the quoted amount: the user
+never receives less than `minAmountOut`. Classic (SDEX) routes have no
+such share. Disclose this to your users alongside your own partner fee.
+
 ### POST /v1/quote/build
 Same body plus `from` (the user's address that will sign). Returns
 `{ xdr, kind, partnerFee, partnerFeeCollected, expectedOut }`. Hand `xdr`

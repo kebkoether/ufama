@@ -85,6 +85,14 @@ components:
         priceImpactBps: { type: number }
         priceImpactWarning: { type: boolean }
         priceImpactBlocked: { type: boolean }
+        surplusShareBps:
+          type: integer
+          description: >-
+            Soroban (Router) routes only. Share, in bps, of any execution
+            improvement above the quoted output that the protocol keeps
+            (2500 = 25%; admin-settable on-chain, capped at 5000). The flat
+            protocol fee on these routes is 0. The user receives the rest of
+            the improvement and never less than minAmountOut.
         segments:
           type: array
           items: { $ref: '#/components/schemas/RouteSegment' }

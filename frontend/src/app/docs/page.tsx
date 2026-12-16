@@ -73,6 +73,14 @@ export default function DocsPage() {
           <b>partnerFee</b>, <b>partnerFeeCollected</b>, and the venue{' '}
           <b>segments</b>. Quotes are indicative; build re-prices.
         </p>
+        <p style={p}>
+          <b>Protocol take:</b> the flat protocol fee on routed swaps is 0. On{' '}
+          <b>soroban</b> routes, when a swap executes better than the quote, the Router keeps a
+          share of that improvement and the user receives the rest. The share is returned as{' '}
+          <b>surplusShareBps</b> (2500 = 25%; set on-chain, capped at 50%). It is taken only from
+          output above the quoted amount, so the user never receives less than{' '}
+          <b>minAmountOut</b>.
+        </p>
       </div>
 
       <div style={section}>
@@ -118,7 +126,7 @@ export default function DocsPage() {
         Ufama never holds it and never holds funds — there is no escrow. If the taker accepts, their
         transaction carries your signed entry and both legs settle together or not at all. The
         protocol fee (0.5 bps) comes out of the taker&apos;s payment leg. Issuers can quote their own
-        assets at NAV; the contract can enforce a NAV band on-chain for pairs with an oracle feed.
+        assets at NAV, and other makers quote at a spread to it (the reference maker defaults to NAV − 5 bps); the contract can enforce a NAV band on-chain for pairs with an oracle feed.
       </p>
 
       <div style={section}>

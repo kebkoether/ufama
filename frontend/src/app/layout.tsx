@@ -7,7 +7,7 @@ import Footer from '@/components/Footer';
 export const metadata: Metadata = {
   title: 'Ufama — Execution and settlement for Stellar assets',
   description:
-    'Smart order routing across Stellar venues, RFQ with firm quotes at NAV, and TWAP execution. Non-custodial, settled atomically on-chain.',
+    'Smart order routing across Stellar venues, RFQ with firm quotes priced against NAV, and TWAP execution. Non-custodial, settled atomically on-chain.',
 };
 
 export default function RootLayout({
